@@ -5,3 +5,4 @@ public/config.js
 .vercel/
 supabase/.temp/
 supabase/.branches/
+!.env.example
