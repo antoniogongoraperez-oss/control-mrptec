@@ -43,8 +43,19 @@ for (const u of USERS) {
     method: 'POST', headers,
     body: JSON.stringify({ email: `${u.username}@${DOMAIN}`, password, email_confirm: true, user_metadata: { username: u.username, name: u.name } }),
   });
-  const body = await res.json();
-  if (!res.ok) { console.error(`✕ ${u.username}:`, body.msg || body.message || body.error_description || res.status); continue; }
+  let body = await res.json();
+  if (!res.ok) {
+    // Si el usuario de Auth ya existe (corrida anterior a medias), lo reutilizamos
+    const email = `${u.username}@${DOMAIN}`;
+    const list = await fetch(`${URL_}/auth/v1/admin/users?per_page=1000`, { headers }).then(r => r.json());
+    const found = (list.users || []).find(x => (x.email || '').toLowerCase() === email);
+    if (!found) { console.error(`✕ ${u.username}:`, body.msg || body.message || body.error_description || res.status); continue; }
+    const upd = await fetch(`${URL_}/auth/v1/admin/users/${found.id}`, {
+      method: 'PUT', headers, body: JSON.stringify({ password, email_confirm: true }),
+    });
+    if (!upd.ok) { console.error(`✕ ${u.username}: no se pudo actualizar`, await upd.text()); continue; }
+    body = { id: found.id };
+  }
 
   const pr = await fetch(`${URL_}/rest/v1/profiles`, {
     method: 'POST', headers: { ...headers, Prefer: 'return=minimal' },
