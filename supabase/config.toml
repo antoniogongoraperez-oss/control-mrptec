@@ -1,0 +1,6 @@
+# Configuración mínima para el CLI de Supabase (supabase link / db push / functions deploy)
+project_id = "mrp-control-operativo"
+
+[functions.admin-users]
+# La función valida el token por su cuenta (compatible con las llaves nuevas)
+verify_jwt = false

@@ -1,0 +1,13 @@
+{
+  "name": "mrp-control-operativo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "MRP Technology Solutions — Control Operativo (HTML estático + Supabase)",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-config.mjs",
+    "dev": "node scripts/build-config.mjs && npx serve public",
+    "seed:users": "node scripts/seed-users.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

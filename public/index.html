@@ -1,0 +1,3478 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MRP Technology Solutions — Control Operativo</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<style>
+  :root {
+    --background: #0f172a;
+    --foreground: #f1f5f9;
+    --card: #1e293b;
+    --sidebar: #0f172a;
+    --border: #334155;
+    --primary: #3b82f6;
+    --primary-foreground: #ffffff;
+    --muted-foreground: #94a3b8;
+    --accent: #1d4ed8;
+    --destructive: #ef4444;
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --info: #38bdf8;
+  }
+
+  /* Tema claro unificado para perfiles Supervisor e Ingeniero */
+  body.light-theme {
+    --background: #f1f5f9;
+    --foreground: #0f172a;
+    --card: #ffffff;
+    --sidebar: #ffffff;
+    --border: #e2e8f0;
+    --primary: #2563eb;
+    --primary-foreground: #ffffff;
+    --muted-foreground: #475569;
+    --accent: #1d4ed8;
+    --destructive: #dc2626;
+    --success: #16a34a;
+    --warning: #d97706;
+    --info: #0284c7;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    margin: 0;
+    min-height: 100vh;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--background); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  body.light-theme::-webkit-scrollbar-thumb { background: #cbd5e1; }
+  body.light-theme::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+  /* Logos adaptables por contraste */
+  .brand-logo-dark {
+    display: block;
+    object-fit: contain;
+  }
+  .brand-logo-light {
+    display: block;
+    object-fit: contain;
+    filter: brightness(0);
+    opacity: 0.9;
+  }
+
+  .kanban-board {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    padding-bottom: 16px;
+    min-height: calc(100vh - 120px);
+  }
+
+  .kanban-col {
+    min-width: 248px;
+    width: 248px;
+    flex: 1 0 248px;
+    display: flex;
+    flex-direction: column;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(15,23,42,0.06);
+  }
+
+  .kanban-col-header {
+    padding: 11px 14px;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .kanban-col-body {
+    flex: 1;
+    padding: 10px;
+    overflow-y: auto;
+    min-height: 180px;
+    transition: background 0.2s, border-color 0.2s;
+  }
+
+  .kanban-col-body.drag-over {
+    background: #e0f2fe !important;
+    outline: 2px dashed #2563eb;
+    outline-offset: -4px;
+  }
+
+  .activity-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 11px 12px;
+    margin-bottom: 10px;
+    cursor: grab;
+    transition: all 0.2s;
+    position: relative;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgba(15,23,42,0.05);
+  }
+
+  .activity-card:hover {
+    border-color: #93c5fd;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(15,23,42,0.09);
+  }
+
+  .activity-card.dragging { opacity: 0.5; cursor: grabbing; }
+  .activity-card.urgent-card {
+    border-left: 4px solid #dc2626;
+    border-top-color: #fecaca;
+    border-right-color: #fecaca;
+    border-bottom-color: #fecaca;
+    background: #ffffff;
+  }
+
+  .col-urgent   { background: linear-gradient(135deg, #dc2626, #b91c1c); }
+  .col-assigned { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+  .col-pending  { background: linear-gradient(135deg, #d97706, #b45309); }
+  .col-progress { background: linear-gradient(135deg, #7c3aed, #6d28d9); }
+  .col-done     { background: linear-gradient(135deg, #16a34a, #15803d); }
+
+  .body-urgent   { background: #fef2f2; border-top: 1px solid #fecaca; }
+  .body-assigned { background: #eff6ff; border-top: 1px solid #bfdbfe; }
+  .body-pending  { background: #fffbeb; border-top: 1px solid #fde68a; }
+  .body-progress { background: #f5f3ff; border-top: 1px solid #ddd6fe; }
+  .body-done     { background: #f0fdf4; border-top: 1px solid #bbf7d0; }
+
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  body.light-theme .modal-overlay {
+    background: rgba(15,23,42,0.45);
+  }
+
+  .modal-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    max-height: 90vh;
+    overflow-y: auto;
+    width: 100%;
+    max-width: 640px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+
+  body.light-theme .modal-box {
+    box-shadow: 0 20px 50px rgba(15,23,42,0.18);
+  }
+
+  .modal-header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: var(--card);
+    z-index: 10;
+  }
+
+  .modal-body { padding: 20px 24px; }
+  .modal-footer {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    position: sticky;
+    bottom: 0;
+    background: var(--card);
+  }
+
+  input, select, textarea {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid var(--border);
+    color: var(--foreground);
+    border-radius: 8px;
+    padding: 8px 12px;
+    width: 100%;
+    font-size: 14px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+
+  body.light-theme input,
+  body.light-theme select,
+  body.light-theme textarea {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(59,130,246,0.2);
+  }
+
+  select option { background: #1e293b; color: var(--foreground); }
+  body.light-theme select option { background: #ffffff; color: #0f172a; }
+
+  label { font-size: 13px; color: var(--muted-foreground); margin-bottom: 4px; display: block; font-weight: 500; }
+
+  .btn {
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+  }
+
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover { background: #1d4ed8; transform: translateY(-1px); }
+  .btn-danger { background: #dc2626; color: white; }
+  .btn-danger:hover { background: #b91c1c; }
+  .btn-ghost { background: rgba(255,255,255,0.07); color: var(--foreground); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: rgba(255,255,255,0.12); }
+
+  body.light-theme .btn-ghost {
+    background: #f8fafc;
+    color: #1e293b;
+    border: 1px solid #cbd5e1;
+  }
+  body.light-theme .btn-ghost:hover {
+    background: #e2e8f0;
+  }
+
+  .btn-sm { padding: 6px 12px; font-size: 13px; border-radius: 6px; }
+  .btn-xs { padding: 4px 8px; font-size: 12px; border-radius: 5px; }
+
+  .fab {
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #2563eb;
+    color: white;
+    font-size: 26px;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 20px rgba(37,99,235,0.4);
+    transition: all 0.2s;
+    z-index: 100;
+  }
+
+  .fab:hover { transform: scale(1.1) rotate(90deg); background: #1d4ed8; }
+
+  .nav-bar {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px;
+    height: 62px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+
+  body.light-theme .nav-bar {
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(15,23,42,0.05);
+  }
+
+  .tab-bar {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px;
+    background: var(--card);
+    gap: 4px;
+    overflow-x: auto;
+  }
+
+  body.light-theme .tab-bar {
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  .tab-btn {
+    padding: 14px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: var(--muted-foreground);
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .tab-btn:hover { color: var(--foreground); }
+  .tab-btn.active { color: #60a5fa; border-bottom-color: #60a5fa; }
+  body.light-theme .tab-btn.active { color: #2563eb; border-bottom-color: #2563eb; }
+
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    transition: all 0.2s;
+  }
+
+  body.light-theme .stat-card {
+    box-shadow: 0 1px 3px rgba(15,23,42,0.05);
+  }
+
+  .stat-card:hover { border-color: rgba(96,165,250,0.4); }
+  body.light-theme .stat-card:hover { border-color: #93c5fd; box-shadow: 0 4px 12px rgba(15,23,42,0.07); }
+
+  .ann-maintenance { border-left: 3px solid #f59e0b; background: rgba(245,158,11,0.08); }
+  .ann-warning     { border-left: 3px solid #ef4444; background: rgba(239,68,68,0.08); }
+  .ann-info        { border-left: 3px solid #38bdf8; background: rgba(56,189,248,0.08); }
+  .ann-alert       { border-left: 3px solid #f43f5e; background: rgba(244,63,94,0.1); }
+
+  body.light-theme .ann-maintenance { border-left: 4px solid #d97706; background: #fffbeb; border-top: 1px solid #fde68a; border-right: 1px solid #fde68a; border-bottom: 1px solid #fde68a; }
+  body.light-theme .ann-warning     { border-left: 4px solid #dc2626; background: #fef2f2; border-top: 1px solid #fecaca; border-right: 1px solid #fecaca; border-bottom: 1px solid #fecaca; }
+  body.light-theme .ann-info        { border-left: 4px solid #0284c7; background: #f0f9ff; border-top: 1px solid #bae6fd; border-right: 1px solid #bae6fd; border-bottom: 1px solid #bae6fd; }
+  body.light-theme .ann-alert       { border-left: 4px solid #e11d48; background: #fff1f2; border-top: 1px solid #fecdd3; border-right: 1px solid #fecdd3; border-bottom: 1px solid #fecdd3; }
+
+  .bar-track { background: rgba(255,255,255,0.08); border-radius: 4px; height: 24px; overflow: hidden; position: relative; }
+  body.light-theme .bar-track { background: #e2e8f0; }
+  .bar-fill  { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; font-size: 12px; font-weight: 600; color: white; transition: width 0.6s ease; min-width: 24px; }
+
+  .login-bg {
+    background: radial-gradient(ellipse at top, #1e3a5f 0%, #0f172a 50%, #0f172a 100%);
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { background: rgba(255,255,255,0.06); padding: 10px 12px; font-size: 12px; font-weight: 700; text-align: left; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); }
+  td { padding: 10px 12px; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.05); vertical-align: middle; }
+  tr:hover td { background: rgba(255,255,255,0.03); }
+
+  body.light-theme th { background: #f8fafc; color: #475569; border-bottom: 1px solid #e2e8f0; }
+  body.light-theme td { border-bottom: 1px solid #f1f5f9; color: #0f172a; }
+  body.light-theme tr:hover td { background: #f8fafc; }
+
+  .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+
+  .progress-track { background: rgba(255,255,255,0.1); border-radius: 999px; height: 6px; }
+  body.light-theme .progress-track { background: #e2e8f0; }
+  .progress-fill  { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #3b82f6, #8b5cf6); transition: width 0.4s; }
+
+  .ann-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    backdrop-filter: blur(6px);
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  body.light-theme .ann-modal-overlay {
+    background: rgba(15,23,42,0.45);
+  }
+
+  .insight-card {
+    background: rgba(59,130,246,0.1);
+    border: 1px solid rgba(59,130,246,0.2);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .insight-card.warn    { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.25); }
+  .insight-card.danger  { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.25); }
+  .insight-card.success { background: rgba(34,197,94,0.1); border-color: rgba(34,197,94,0.25); }
+
+  body.light-theme .insight-card         { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+  body.light-theme .insight-card.warn    { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+  body.light-theme .insight-card.danger  { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+  body.light-theme .insight-card.success { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+
+  .toast-msg {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: #ffffff;
+    border: 1px solid #334155;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 3000;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    animation: fadeIn 0.2s ease;
+  }
+
+  @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+  .fade-in { animation: fadeIn 0.3s ease; }
+
+  @media (max-width: 768px) {
+    .kanban-col { min-width: 220px; }
+    .tab-btn { padding: 12px 12px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script>
+// =====================================================================
+// CONSTANTS & BRANDING
+// =====================================================================
+const MRP_LOGO_DATA_URI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAU8AAABcCAYAAADu+DdzAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAABJwSURBVHhe7Z2FrwVHFYf5A5Di7u5OsADFrbgHl0JxKS3QFrciRUOA4gT34u5OcafFKVC8uB7ypTPp5Mzszuzs3vvufe93ki957+zO2r33tyNnzpzMzE4mhBBiGplDCCFEncwhhBCiTuYQQghRJ3MIIYSokzmEEELUyRxCCCHqZA4hhBB1MocQQog6mUMIIUSdzCGEEKJO5hBCCFEncwghhKiTOYQQQtTJHEIIIepkDiGEEHUyhxBCiDqZQwghRJ3M0cm1zey9ZvYTMzuuwB/tJPtXYTv8wsw+Z2YHFo4/xEPN7EuFY03hp2b2FjO7euH4Kfcys78l97GT9ksze6WZXaRwnUNwf3w+22R8V44xsxea2XkL9yTEjpE5OrhoEKCljB/Mywvn8dwv7LuE/c/M/mpmNyqcJ/JEX2iHjWv+lZlds3CtJa5nZsf7g2yJ/dfMvmpmly/clxA7QubogFrB0vYPM3u6mZ2icL7I73yhBew3ZnaLwrngymb2dV9gAwzRf6SZnbZwzZ5HB8HdVqOlcFcz26dwb0KslczRAYKzCkMUHlc4HyBkq7IfmdnNCucEaj5f8QU2wP5uZm8NrQB/zZ4bmNmnQ21uG42ukyPN7DyFexNibWSODlZpNMsfUTgnTfZVGj/QoSY8fW+bWAOlGf9rM7tD4Zo9Zwr9vNtqCD+fQcvLQoiVkDk6WLX9ycwe6M7J/6u234404a9kZt/zBTbEGJyjeX7GwnV7GJz7WRDebbQ/mNn+Znaqwr0JsVIyRwfrMLoG6OuK51yHeGJjTXgGYBj13kSjxv7u0L3hr9tDpMTn/QG2yHi5vsrMzlq4NyFWRuboYF1Gv971wzmf6jeu0Maa8NRAN3UAhtokoUk3LVy35+RBgLbVaMbzgt23cG9CrITM0UGL0ZT8hJl9yPFFMzvB7zxi7PtOM/uz3zBg1Bz9OT9mZt8OYtxqY03465jZUYXzLA21Q2pZUw3xf6yZnblw7Z6HhHjbFvtG4RqX4CMhLOnf/oQNRp8v/eG8DPy9tULscMo9ksEpavJ+O8+MLpILmNllRvDnOZeZXcsd6yquu4U4XsqepVD+0m7bucP/lyjsSx8320p9xEQu3KZwX3DngciGeE+ttX2u7Z6F4wMtOL+/h+dw46TMnczsssl2Pp94TaWok4uHbZcqbOsmc3TQYvculIMzhIfRKoZT7DsjcYEXCqFQU4Lex5rw64AvxX06Y2oRIl46lysc18MP+pP+AM6+bGbnK5RdinOY2SFm9nt/4gbjM33dxAkEKd54dp8xs1ub2eF+Y6j1Xi1EO/DiGQJxjefgO1/qKqFy8EEzu62ZnT+8SCh7UOE6fxy2HRz+f0H4n+/pVd2+Dwh923yuXkAPG3lR/cXMjiicO97TowrbSrzaHzgxWm58r32ZyJPC+IKPDiFsjTBJnusdzezYcE340pcn3VLfD9teXzh+N5mjgxbzZTx38QUWML5M/jwevhhTrBZIvw4u2DlYxZePL2rLC+A0ZvYSM/uPP0gwZjf5MquAWn3PywKjdUFNzh+zBgLp4ceHKBPi5bfRhUTN5uP+ApxF0Xq+mf0z8SNqHDdtVbzNzC4cavfYEwrXGY+BuPA/L4xoiC4Vk7gvccB8/nxvLhl8twwtprcX7imF4/N5sy+fB2WjPaVwXREE7NBQ7rWF46Zwfx8O+6aDf/yfCjstkqMTH/eEdlDmTcHHc6RmSnlqxvFzoVtnv8J1dpM5OmgxX6YE0x97ahpD9rzCOUo8bWLNl+D8oSb8umDywIsndnlE415vXjhmCWp/pWb8Kwr7rgpEhx8WL66p9kMzO1vhmFOhVokhAn4bIFTxR/q+IFAe9mPQE+Ol9KmkDz9Cl8Mzw99zxJPjE3ER9y2JJyGAafkxGHzE6MLg/2hj4nnqIH4YzX+/3RPt9OF/rpmBT+7zXS6ul+f97PC8oo/7otaN0erkhcZzw3gezBD055xF5uigxXyZIeibY3bREtYqnsAXaGoTvlWAVgVvW77MPSP+1Exa+kCBZjz9xGmzaZ3iCfwQabr2TC+lyeiPN5Up4jnUNKTvMIoQteJa/1uveMaZdzyr2J+4beLJCy92HZG7gv5hv38JBkejfnwheeHyuS0ezpY5OmgxX2YMRG8JmyKep0y+IK22CU144Iv1WX9xFaMpfLHCsYZgwAHBjLZu8YzQlze1tk2/XWkQYQpTxPPnZvYOBwKViiGtBn8MT7o/ouePGV9mXjzpy0ecMV6s59xC8eQa6c7AHlbYl64nIkloigPPPE4OoQ84NZ5FacBtNpmjgxbzZWo8a+JoeMmmiGeEWTdpf1TNNqEJD/TtkEwFoWgxvphTxDNyQOifo7/Mb1sXCCFi1tpSoCbCAKE/zhSmiGfJqLkzgPXN8P+TC8fwpOI5Zl48iWphACV2RRGCRpN1m8STWnnsLmKUPt3v9oXvOWF5DIqxnc/iA8HPJAr29+dahMzRQYv5MjUYsOBDHxoFbLEe8eTB0zk+JVvTJjThI3c3sx/4CyxYr3jCnDCgpTidmT288QW7bvFEoHj5p9w/hOsQmocxIDSW9AZS8WRk3h8zDuaVxJMuArorEBVqZogY+2+LeHLvcVD0RW6/m5jZfQP0hfJS4EVxu2Qf+kOxb4Watz/XImSODlrMl2mBh0/YRq/1iGc873v8wSpGfGEairKT8EWtNW3niOcmQUhPzdYtnm8sbI/EiQiMCNdeuKl4lmqqQ32eiCf/nz1J2hMrA9sinlSeYlma5KVcu+SYiEl6qDCk3+conjy/JQYMi2SODlrMl5kCD9HHeLVYr3hG+MFMacJznf4YOwFfltg8HLKaeFIrWryDfUV819+cs3WL5/tDs9PDfldMBviYOEKYEz62059LuA0DJAS69w4YRfGE67oQqFQ8GVyh7xuhod98DBKdE64VB6Civaxwn1x3PD+RLAxcPbhwTA/Pgy4hxh/i9cUBQgQU4SYwnmD3WyXJeahR++xrEs8AAdOMDk9NXjFXPHkDTmnC04G9ko7picwVT97o1J74MV6hsH3T2DTxpC/WB8inQfJEL6SfD60EtqdRJvRfLyGegLDEY6fiCcTBUqtkZHqMlwaRj+Wi0Vz298koedyPgUYEl9+vP6aHfBU+gJ/+yjhwhCGmtPJiZYo+TQTav+glngnMZqn9SLzNFU+g6dE6Ck8T6RqFY6ybueJJEwvjZZUGHG8qte/FusVzyFJhoEKA6PkKAZ8L8c7U/JcSTwQM8cK8eAJxqTXzzfMx4xy+P5fg9poNhW4xKeQNhfEPIkzILeH3B4mng47flg8h2hLiGWG0tGbMf29dEmOVzBXPu7l9qXkTuL2yL+FM1iGeDPbw4x4bfGA6pW/C+mZ7ibF9uG78pZhcRDDdxrXxP9fh92W+vG9SR2hp+Gv1+PP77SmlcyCAfj+PL1Mi7ltr4RF9wn5zP/dRMkcHLebL9MJc9ZowRFtSPMm+7t983nareGLUcj4a5gn7/XeadYinEBmZo4MW82XmQCd4y/pFS4onb/XaypO7WTyjMX2WsBtfZieReIodIXN00GK+zFxalpBYWjzjvNkh2wviidGMp09pU5rxEk+xI2SODlrMl5lLSyb5dYsntbKW3ISrhq6NWi15jnhGY4Bkp5vxCDijr2Mm8RQrIXN00GK+zFw2UTzpEyUImoBekubuBIgZI6u1uNglxBOj+4R50/461gUjy37E2pvEU6yEzNFBi/kyc9lE8dwmW0o8t8EknmIlZI4OWsyXmYvEc55JPIWYSebooMV8mblIPOeZxHNZSMhCEgqmXpL8gzWB/D4eguEJKKdMLFfLVkWgPd/rsXjTCL+RmKbNQ0A9mZdSH7PJmFnGhIAhmB3lj0VXVbqeUAmWMGEWUbxXlnEhA7zfL4Vjcp0xW5KHZ/D4QkB+hFhQro3+f875mqXzT2SODlrMl5mLxHOeSTyXg3RvPE9m4SCizw2ZzIcG02L6QKIE+I6SHYhF5Jgnzvxxlo8ZEgT602OWdL/Nw9Tioezp5KJlXn3q45hka+L6gXWbWCcp/g+lGT0MlLI4m/cDc9YRMH47ZHnihUH2d5Z44dhsI4GJLwc3DKnneLYl0Wb+P5NXSrlaGUjk+GwntA5YXJDZgn7fbjJHBy3my8xF4jnPJJ7LwA+X4yN+qZ/BrJjgIoV0fkyHZKCL1S/9dkLdyBQUl+LwrFI8PQwEkhDE+z1D4sm98iKgxsnz8NsRYiZesGCb3wZRPBFAkq34F8qYeD6okGuCKbSlZ95N5uigxXyZuUg85xnTXNM1YVJ2m3iS8zNdDG1JmLbJaH/r/H9qpkRCjCVc4VjM6IqLraVsk3iSJYp8D2PXiqgicqXlkqN40gVCpimW6Em3j4nnY8Lv1fsXJXN00GK+zFwknv1GCq+xlUV3k3giVD6Z7tKwyBxJeUsC4GFyB/Gx3u8hIUup9rlN4skCdG8u+FOoTbIPK4r6bVE8maNOOjr+JhFy3D4mnvQd8wz3L8zLX4zM0UGL+TJzkXj2G+u3kwzC32Nkt4gnLwkGCcg67+9xScgvSfJs8kvSb8kKmSTz9fvxI2cVUJ+hqAR5LRFa798m8aQ/8zkFv4eXG81370/Fky4A1n2iBhoHfcbEk/1J9kwfMnHPPId9C/vNInN00GK+zFw2VTxpbjGSSGf7FPhSpPkc5xjXQLPcn4MfIwvW+b4jT6t48qPx59gUWNaX1Ho+z+Oq4JnSFGcghIkD9Gn6Pk/ywyISvvlZgh/8bhDPUu3ZQyuIl4X3p+IZfV9LBHlMPCMMHDGqzyJwXCeC6vfpJnN00GK+zFw2UTwRLZ/Regr0QVJTIsHrHOOLOGfeeYt48oLw5cSJUBMlt0C6bnqEVUcZEPL+FGpN1JpLOTyniiej594PiOdhBX/KXPE8MLwEvD+FFwoDaKUXSkk8Sd5M9numQbeIZwrCeUzB303m6KDFfJm5bKJ4LpUYhIWsiPmrTbEcMoSN/In+uK20iOdOLT28LfB8EAXvZ8lcBpjGVlwlrpFs9KWR4SniSQ2N2FPvp9nLIBpLWfhtKXPFk5o4Nb6x5blZaoN9SvdaEk+gxowIsn7VFPEkoTovNe/vJnN00GK+zFx2s3gCmcbJnt1jiC4xbr1Z7SWe7RCjSBhNukQFP2ZiCkuDIHBkEIxS+A7ielwh9CkyRTz3C60hv3QvrSPWCyr1y6bMFU8gyz3bEUK/jQQ2hMyVap0wJJ48X5rvfMfp7iqJJ01139/K6D+De37fbjJHBy3my8xlt4tnhB8RoRw9tVBqF/xQalm3PRLPdliLnW4SBiYIjyEYmxong0eljO5As5z+wGPD2kA0bw8NL0t+3GN9kYgnwsdsH8qmEHzv9+dzopZ2RLg2uoW4Vs7p9/UsIZ6EiBHHyTWw3DLxlywZzXImrHfEdQ+Nhg+JJ/Dy4PfGqpkl8WR0nuY9URAHBRDqlj7YZjJHBy3my8xlr4gnUEOJa+hMNWoeLN88pRYq8ZwGAkFIzDNCbZO+Tr9OkAcBpWb49FAG6OOsfU70ZfNCLTEUVUA3ECP8nOOQCd9Rmt215ZHhgBDv6v0pxKxyf/FeGcgaa84Dx0Tw6Rf124DyfFe9P8KzPDjknuWc1EaHhLqLzNFBi/kyc9lL4gmM5vLG7h2RJ1iZH44/bom9Lp4s/zsENZdSDU/sQTJHBy3my8xlr4lnhDf40WE0dqqRAZ5EC7XBpL0unjT5hmCgZ59CGbEHyRwdtJgvM5e9Kp6A+B0eZlD0GH1eTBP0x43sdfEUoonM0UGL+TJz2cviGaHPjFRbPUac39D8aomnEA1kjg5azJeZi8TzRGKozAn+YhqMgGN/PJB4CtFA5uigxXyZuUg8T4JpgORIJBRjikk8hZhB5uigxXyZuUg8c0j2weyiVpN4CjGDzNFBi/kyc1m3eDLjh6DmMUM8F8/c0gGDSYQm1UziKcQMMkcHZPAZs6MKZeZCFurj/YkSow+Q5Q18uV5oGpNujHCfIWM2w9TZPKuCvIfM+x26XtbOGQpZIulCzZhN48sJsafIHB0ws4Fm7RA+NddSIFT+XJE5WYWGIFCdGqg/V2TT4v9OPXK9tczqTI0j8UIJZnaUpsQJsafIHEIIIepkDiGEEHUyhxBCiDqZQwghRJ3MIYQQok7mEEIIUSdzCCGEqJM5hBBC1MkcQggh6mQOIYQQdTKHEEKIOplDCCFEncwhhBCiTuYQQghRJ3MIIYSokzmEEELUyRxCCCHqZA4hhBB1MocQQog6mUMIIUSdzCGEEKJO5hBCCFEncwghhKiTOYQQQtT5PwyYG0Qx7UfqAAAAAElFTkSuQmCC";
+
+const CATEGORIES_DEFAULT = [
+  { id:'cat01', name:'REVISION DASHBOARD', weight:1.0, evidence:'Captura de pantalla del dashboard' },
+  { id:'cat02', name:'REVISION VALIDADORES', weight:1.5, evidence:'Lista de validadores revisados' },
+  { id:'cat03', name:'ATENCION FOLIO', weight:2.0, evidence:'Número de folio atendido' },
+  { id:'cat04', name:'REVISION REPORTE MRP 7 a.m', weight:1.5, evidence:'Captura del reporte MRP' },
+  { id:'cat05', name:'REVISION REPORTE MRP 12 p.m', weight:1.5, evidence:'Captura del reporte MRP' },
+  { id:'cat06', name:'REVISION REPORTE MRP 5 p.m', weight:1.5, evidence:'Captura del reporte MRP' },
+  { id:'cat07', name:'ATENCION CAJEROS (GRUPO)', weight:2.5, evidence:'Reporte de cajeros atendidos' },
+  { id:'cat08', name:'RECEPCION/ENTREGA VALIDADORES VORTEX', weight:2.0, evidence:'Acta de entrega/recepción' },
+  { id:'cat09', name:'REVISION DE UNIDAD/VALIDADOR POR PETICION (GRUPO)', weight:2.5, evidence:'Reporte de revisión' },
+  { id:'cat10', name:'PRUEBAS AIPA VALIDADORES', weight:3.0, evidence:'Resultados de pruebas AIPA' },
+  { id:'cat11', name:'APOYO EN CAMPO PRUEBAS', weight:2.5, evidence:'Reporte de campo' },
+  { id:'cat12', name:'APOYO EN CAMPO NOCTURNO', weight:3.0, evidence:'Reporte nocturno firmado' },
+  { id:'cat13', name:'MANTENIMIENTO PREVENTIVO', weight:2.0, evidence:'Check list de mantenimiento' },
+  { id:'cat14', name:'CONFIGURACION EQUIPOS', weight:2.5, evidence:'Registro de configuración' },
+  { id:'cat15', name:'REPORTE INCIDENCIA', weight:2.0, evidence:'Ticket de incidencia' },
+  { id:'cat16', name:'CAPACITACION OPERADORES', weight:2.0, evidence:'Lista de asistencia' },
+  { id:'cat17', name:'ACTUALIZACION SOFTWARE', weight:2.5, evidence:'Log de actualización' },
+  { id:'cat18', name:'REVISION COMUNICACIONES', weight:1.5, evidence:'Reporte de comunicaciones' },
+];
+
+const ANNOUNCEMENTS_DEFAULT = [
+  {
+    id:'ann01', title:'Ventana de Mantenimiento',
+    content:'Mantenimiento programado de servidores el viernes 29/11 de 22:00 a 02:00. Favor de cerrar sesiones activas antes de las 21:30 hrs.',
+    type:'maintenance', createdAt:'2026-11-24T08:00:00Z', authorName:'Supervisor', isActive:true,
+  },
+  {
+    id:'ann02', title:'Alerta TVM Línea 3',
+    content:'TVM-034 y TVM-041 en línea 3 reportan fallas intermitentes. Priorizar revisión en próximas rondas de campo. Coordinar con área de electrónica.',
+    type:'warning', createdAt:'2026-11-24T09:30:00Z', authorName:'Supervisor', isActive:true,
+  },
+  {
+    id:'ann03', title:'Corte de Reporte Semanal',
+    content:'Recordatorio: El corte de reporte de la semana 48 es el viernes 29/11 a las 17:00 hrs. Favor de registrar todas las actividades antes de esa hora.',
+    type:'info', createdAt:'2026-11-24T07:00:00Z', authorName:'Supervisor', isActive:true,
+  },
+];
+
+function buildSampleActivities() {
+  const raw = [
+    // ── WEEK 47 ──────────────────────────────────────────────────────
+    { id:'act001', engineerId:'daniel',  engineerName:'Daniel',  categoryId:'cat01', categoryName:'REVISION DASHBOARD',                               status:'completed',  date:'2026-11-17', unit:'Dashboard Principal',              description:'Revisión matutina del dashboard de operaciones.',                          comments:'Sin anomalías detectadas.',                             timeMinutes:45,  estimatedMinutes:30,  evidence:[] },
+    { id:'act002', engineerId:'daniel',  engineerName:'Daniel',  categoryId:'cat03', categoryName:'ATENCION FOLIO',                                   status:'in_progress',date:'2026-11-18', unit:'F-2024-891',                       description:'Atención de folio reportado por operadores línea 2.',                      comments:'Pendiente validación del jefe de turno.',               timeMinutes:120, estimatedMinutes:90,  evidence:[{name:'folio_F2024891.pdf',type:'file',url:''}] },
+    { id:'act003', engineerId:'daniel',  engineerName:'Daniel',  categoryId:'cat12', categoryName:'APOYO EN CAMPO NOCTURNO',                           status:'completed',  date:'2026-11-19', unit:'Línea 1 - Patio Talleres',          description:'Apoyo nocturno para mantenimiento de TVM en patio.',                       comments:'Se resolvieron 3 fallas en validadores.',               timeMinutes:180, estimatedMinutes:240, evidence:[{name:'reporte_nocturno_191126.pdf',type:'file',url:''}] },
+    { id:'act004', engineerId:'daniel',  engineerName:'Daniel',  categoryId:'cat04', categoryName:'REVISION REPORTE MRP 7 a.m',                        status:'completed',  date:'2026-11-20', unit:'Reporte MRP-20261120',              description:'Revisión del reporte MRP primera hora.',                                  comments:'',                                                      timeMinutes:30,  estimatedMinutes:30,  evidence:[] },
+    { id:'act006', engineerId:'carlos',  engineerName:'Carlos',  categoryId:'cat04', categoryName:'REVISION REPORTE MRP 7 a.m',                        status:'completed',  date:'2026-11-17', unit:'Reporte MRP-20261117',              description:'Revisión del reporte matutino MRP.',                                      comments:'Todo correcto.',                                        timeMinutes:30,  estimatedMinutes:30,  evidence:[{name:'mrp_171126_7am.png',type:'file',url:''}] },
+    { id:'act007', engineerId:'carlos',  engineerName:'Carlos',  categoryId:'cat10', categoryName:'PRUEBAS AIPA VALIDADORES',                          status:'completed',  date:'2026-11-18', unit:'VAL-023, VAL-024, VAL-025',         description:'Pruebas AIPA en batch de validadores recién configurados.',                comments:'Resultados satisfactorios en 3 de 4 unidades.',          timeMinutes:240, estimatedMinutes:300, evidence:[{name:'resultados_aipa_181126.xlsx',type:'file',url:''}] },
+    { id:'act008', engineerId:'carlos',  engineerName:'Carlos',  categoryId:'cat07', categoryName:'ATENCION CAJEROS (GRUPO)',                           status:'completed',  date:'2026-11-20', unit:'Grupo Sur - 8 cajeros',             description:'Atención a grupo de cajeros con falla en impresora de tickets.',          comments:'Se reemplazó cabezal en 2 unidades.',                   timeMinutes:90,  estimatedMinutes:60,  evidence:[] },
+    { id:'act009', engineerId:'carlos',  engineerName:'Carlos',  categoryId:'cat18', categoryName:'REVISION COMUNICACIONES',                            status:'completed',  date:'2026-11-21', unit:'Red LAN/WAN - Est. Central',         description:'Revisión de canales de comunicación en estación central.',               comments:'Latencia elevada en segmento B. Se notificó a TI.',      timeMinutes:60,  estimatedMinutes:45,  evidence:[] },
+    { id:'act011', engineerId:'antonio', engineerName:'Antonio', categoryId:'cat02', categoryName:'REVISION VALIDADORES',                               status:'completed',  date:'2026-11-17', unit:'Ruta A - 12 validadores',           description:'Revisión de validadores en ruta A.',                                      comments:'2 validadores con firmware desactualizado.',             timeMinutes:60,  estimatedMinutes:60,  evidence:[{name:'lista_validadores_171126.pdf',type:'file',url:''}] },
+    { id:'act012', engineerId:'antonio', engineerName:'Antonio', categoryId:'cat14', categoryName:'CONFIGURACION EQUIPOS',                              status:'in_progress',date:'2026-11-19', unit:'EQ-15, EQ-16, EQ-17',              description:'Configuración de equipos nuevos para línea 4.',                           comments:'Pendiente prueba de conectividad con servidor central.',  timeMinutes:150, estimatedMinutes:180, evidence:[] },
+    { id:'act013', engineerId:'antonio', engineerName:'Antonio', categoryId:'cat15', categoryName:'REPORTE INCIDENCIA',                                 status:'completed',  date:'2026-11-21', unit:'INC-2026-445',                      description:'Reporte de incidencia por caída de servidor de validación.',              comments:'Tiempo de recuperación: 23 minutos.',                    timeMinutes:45,  estimatedMinutes:30,  evidence:[{name:'ticket_INC2026445.pdf',type:'file',url:''}] },
+    { id:'act014', engineerId:'antonio', engineerName:'Antonio', categoryId:'cat05', categoryName:'REVISION REPORTE MRP 12 p.m',                        status:'completed',  date:'2026-11-22', unit:'Reporte MRP-20261122',              description:'Revisión del reporte MRP mediodía.',                                      comments:'',                                                      timeMinutes:25,  estimatedMinutes:30,  evidence:[] },
+    { id:'act015', engineerId:'jesus',   engineerName:'Jesús',   categoryId:'cat11', categoryName:'APOYO EN CAMPO PRUEBAS',                             status:'completed',  date:'2026-11-18', unit:'Línea 2 - Tramo Norte',             description:'Apoyo en campo para pruebas de nuevas tarjetas BIDI.',                   comments:'Pruebas exitosas en 95% de las unidades.',              timeMinutes:120, estimatedMinutes:150, evidence:[{name:'reporte_campo_181126.pdf',type:'file',url:''}] },
+    { id:'act016', engineerId:'jesus',   engineerName:'Jesús',   categoryId:'cat08', categoryName:'RECEPCION/ENTREGA VALIDADORES VORTEX',                status:'completed',  date:'2026-11-20', unit:'VAL-030 al VAL-035',               description:'Recepción de lote de validadores VORTEX para Línea 1.',                   comments:'6 unidades recibidas, revisadas y almacenadas.',         timeMinutes:90,  estimatedMinutes:60,  evidence:[{name:'acta_recepcion_201126.pdf',type:'file',url:''}] },
+    { id:'act017', engineerId:'jesus',   engineerName:'Jesús',   categoryId:'cat17', categoryName:'ACTUALIZACION SOFTWARE',                             status:'in_progress',date:'2026-11-21', unit:'VAL-010 al VAL-020',               description:'Actualización de firmware v3.2.1 en batch de validadores.',               comments:'50% completado. Continúa mañana.',                      timeMinutes:180, estimatedMinutes:360, evidence:[{name:'log_actualizacion_211126.txt',type:'file',url:''}] },
+    // ── WEEK 48 ──────────────────────────────────────────────────────
+    { id:'act005', engineerId:'daniel',  engineerName:'Daniel',  categoryId:'cat07', categoryName:'ATENCION CAJEROS (GRUPO)',                           status:'urgent',     date:'2026-11-25', unit:'Línea 3 - Est. Martín Carrera',    description:'Falla masiva en cajeros grupo norte. Requiere atención inmediata.',       comments:'Alta afectación a usuarios. Escalar a coordinación.',   timeMinutes:60,  estimatedMinutes:120, evidence:[] },
+    { id:'act018', engineerId:'daniel',  engineerName:'Daniel',  categoryId:'cat01', categoryName:'REVISION DASHBOARD',                               status:'completed',  date:'2026-11-24', unit:'Dashboard Principal',              description:'Revisión matutina dashboard semana 48.',                                  comments:'Alerta en módulo de cajeros confirmada.',               timeMinutes:40,  estimatedMinutes:30,  evidence:[] },
+    { id:'act019', engineerId:'daniel',  engineerName:'Daniel',  categoryId:'cat13', categoryName:'MANTENIMIENTO PREVENTIVO',                           status:'assigned',   date:'2026-11-26', unit:'TVM-010 al TVM-015',               description:'Mantenimiento preventivo programado en batch TVM.',                       comments:'',                                                      timeMinutes:0,   estimatedMinutes:180, evidence:[], origin:'supervisor', assignedBy:'Supervisor' },
+    { id:'act020', engineerId:'daniel',  engineerName:'Daniel',  categoryId:'cat06', categoryName:'REVISION REPORTE MRP 5 p.m',                         status:'completed',  date:'2026-11-24', unit:'Reporte MRP-20261124',              description:'Cierre de revisión MRP vespertino.',                                      comments:'',                                                      timeMinutes:30,  estimatedMinutes:30,  evidence:[] },
+    { id:'act010', engineerId:'carlos',  engineerName:'Carlos',  categoryId:'cat09', categoryName:'REVISION DE UNIDAD/VALIDADOR POR PETICION (GRUPO)',   status:'urgent',     date:'2026-11-24', unit:'TVM-034, TVM-041',                 description:'Revisión urgente de unidades con falla intermitente en línea 3.',          comments:'TVM-034 con falla en lector. TVM-041 problema de comunicación.',timeMinutes:90,  estimatedMinutes:120, evidence:[] },
+    { id:'act021', engineerId:'carlos',  engineerName:'Carlos',  categoryId:'cat09', categoryName:'REVISION DE UNIDAD/VALIDADOR POR PETICION (GRUPO)',   status:'in_progress',date:'2026-11-24', unit:'TVM-034, TVM-041 L3',              description:'Continuación de revisión de unidades con falla en L3.',                   comments:'TVM-034 en espera de refacción.',                        timeMinutes:120, estimatedMinutes:150, evidence:[] },
+    { id:'act022', engineerId:'carlos',  engineerName:'Carlos',  categoryId:'cat04', categoryName:'REVISION REPORTE MRP 7 a.m',                          status:'completed',  date:'2026-11-25', unit:'Reporte MRP-20261125',              description:'Revisión matutina MRP semana 48.',                                        comments:'',                                                      timeMinutes:30,  estimatedMinutes:30,  evidence:[] },
+    { id:'act023', engineerId:'carlos',  engineerName:'Carlos',  categoryId:'cat16', categoryName:'CAPACITACION OPERADORES',                             status:'assigned',   date:'2026-11-27', unit:'Auditorio - Piso 3',               description:'Capacitación a operadores sobre nuevo protocolo de fallas.',               comments:'',                                                      timeMinutes:0,   estimatedMinutes:120, evidence:[], origin:'supervisor', assignedBy:'Supervisor' },
+    { id:'act024', engineerId:'antonio', engineerName:'Antonio', categoryId:'cat14', categoryName:'CONFIGURACION EQUIPOS',                              status:'completed',  date:'2026-11-24', unit:'EQ-15, EQ-16, EQ-17',              description:'Finalización configuración equipos línea 4.',                             comments:'Prueba de conectividad exitosa.',                        timeMinutes:90,  estimatedMinutes:90,  evidence:[{name:'registro_config_241126.pdf',type:'file',url:''}] },
+    { id:'act025', engineerId:'antonio', engineerName:'Antonio', categoryId:'cat02', categoryName:'REVISION VALIDADORES',                               status:'completed',  date:'2026-11-25', unit:'Ruta B - 10 validadores',           description:'Revisión de validadores ruta B.',                                         comments:'Todo en orden.',                                        timeMinutes:55,  estimatedMinutes:60,  evidence:[] },
+    { id:'act026', engineerId:'antonio', engineerName:'Antonio', categoryId:'cat17', categoryName:'ACTUALIZACION SOFTWARE',                             status:'pending',    date:'2026-11-27', unit:'VAL-021 al VAL-030',               description:'Segunda fase de actualización firmware v3.2.1.',                          comments:'Esperando ventana de mantenimiento.',                   timeMinutes:0,   estimatedMinutes:300, evidence:[] },
+    { id:'act027', engineerId:'jesus',   engineerName:'Jesús',   categoryId:'cat17', categoryName:'ACTUALIZACION SOFTWARE',                             status:'completed',  date:'2026-11-24', unit:'VAL-010 al VAL-020',               description:'Continuación y finalización de actualización firmware.',                  comments:'100% completado. Logs verificados.',                    timeMinutes:200, estimatedMinutes:180, evidence:[{name:'log_actualizacion_241126.txt',type:'file',url:''}] },
+    { id:'act028', engineerId:'jesus',   engineerName:'Jesús',   categoryId:'cat11', categoryName:'APOYO EN CAMPO PRUEBAS',                             status:'assigned',   date:'2026-11-26', unit:'Línea 4 - Tramo Sur',              description:'Apoyo en campo para pruebas de integración sistema nuevo.',               comments:'',                                                      timeMinutes:0,   estimatedMinutes:180, evidence:[], origin:'supervisor', assignedBy:'Supervisor' },
+    { id:'act029', engineerId:'jesus',   engineerName:'Jesús',   categoryId:'cat13', categoryName:'MANTENIMIENTO PREVENTIVO',                           status:'pending',    date:'2026-11-28', unit:'VAL-036 al VAL-040',               description:'Mantenimiento preventivo validadores VORTEX recibidos.',                  comments:'',                                                      timeMinutes:0,   estimatedMinutes:120, evidence:[] },
+    // ── WEEK 49 (BANDEJA ABIERTA COMPARTIDA) ─────────────────────────
+    { id:'act030', engineerId:'',        engineerName:'Disponible (Equipo)', categoryId:'cat02', categoryName:'REVISION VALIDADORES', status:'assigned', date:'2026-12-07', unit:'TVM-050, TVM-051 - Línea 3', description:'Revisión disponible para el primer ingeniero libre. Reporte de lector lento.', comments:'Tomar y mover a En Proceso al atender.', timeMinutes:0, estimatedMinutes:60, evidence:[], origin:'supervisor', assignedBy:'Supervisor', isOpenPool:true },
+    { id:'act031', engineerId:'',        engineerName:'Disponible (Equipo)', categoryId:'cat03', categoryName:'ATENCION FOLIO',       status:'assigned', date:'2026-12-07', unit:'F-2026-312',                 description:'Atención de folio abierto en estación Indios Verdes.',                       comments:'Actividad abierta para el equipo.',       timeMinutes:0, estimatedMinutes:90, evidence:[], origin:'supervisor', assignedBy:'Supervisor', isOpenPool:true },
+  ];
+  return raw.map(a => {
+    const wk = getWeekNumber(a.date);
+    const origin = a.origin || (a.assignedBy ? 'supervisor' : 'proactive');
+    return { ...a, origin, isOpenPool: Boolean(a.isOpenPool), weekNumber: wk.week, year: wk.year, createdAt: a.date + 'T08:00:00Z', updatedAt: a.date + 'T10:00:00Z' };
+  });
+}
+
+// =====================================================================
+// STATE
+// =====================================================================
+let state = {
+  currentUser: null,
+  view: 'login',
+  supervisorTab: 'report',
+  selectedWeek: 48,
+  selectedYear: 2026,
+  draggedActivityId: null,
+  modal: null,
+  showAnnouncements: false,
+};
+
+let tempEvidence = [];
+let actFilter = { engineer:'', category:'', status:'', origin:'', dateFrom:'', dateTo:'', search:'' };
+
+// =====================================================================
+// CAPA DE DATOS — SUPABASE (caché en memoria + guardado por diferencias)
+// La app sigue usando getX()/saveX() síncronos; aquí se traducen a
+// lecturas de caché y escrituras asíncronas a Supabase, con realtime.
+// =====================================================================
+const CFG = window.MRP_CONFIG || {};
+const LOGIN_EMAIL_DOMAIN = CFG.LOGIN_EMAIL_DOMAIN || 'mrp-ops.local';
+const CONFIG_OK = Boolean(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && window.supabase);
+const sb = CONFIG_OK
+  ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'mrp_ops_auth' },
+    })
+  : null;
+
+const TABLES = { ops_activities: 'activities', ops_announcements: 'announcements', ops_categories: 'categories' };
+const cache = { ops_users: [], ops_activities: [], ops_announcements: [], ops_categories: [] };
+let rtChannel = null;
+let refreshTimer = null;
+
+function deepClone(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
+
+function ls(key, val) {
+  if (val === undefined) return deepClone(cache[key]);
+  const prev = cache[key] || [];
+  cache[key] = deepClone(val) || [];
+  persistDiff(key, prev, cache[key]);
+}
+
+function profileToUser(p) {
+  return { id: p.app_id, authId: p.id, username: p.username, name: p.name, role: p.role, isActive: p.is_active };
+}
+
+async function fetchTable(table) {
+  const step = 1000;
+  let out = [];
+  for (let from = 0; ; from += step) {
+    const { data, error } = await sb.from(table).select('data')
+      .order('created_at', { ascending: true }).order('id', { ascending: true })
+      .range(from, from + step - 1);
+    if (error) throw error;
+    out = out.concat(data.map(r => r.data));
+    if (data.length < step) break;
+  }
+  return out;
+}
+
+async function refreshUsers() {
+  const { data, error } = await sb.from('profiles').select('*').order('created_at', { ascending: true });
+  if (error) throw error;
+  cache.ops_users = data.map(profileToUser);
+}
+
+async function loadAll() {
+  const [acts, anns, cats] = await Promise.all([
+    fetchTable('activities'), fetchTable('announcements'), fetchTable('categories'), refreshUsers(),
+  ]);
+  cache.ops_activities = acts;
+  cache.ops_announcements = anns;
+  cache.ops_categories = cats;
+}
+
+function persistDiff(key, prev, next) {
+  if (key === 'ops_users') {
+    console.warn('saveUsers() ya no escribe: los usuarios se administran con la función admin-users.');
+    return;
+  }
+  const table = TABLES[key];
+  if (!table || !sb) return;
+  const prevMap = new Map(prev.map(o => [o.id, JSON.stringify(o)]));
+  const nextIds = new Set(next.map(o => o.id));
+  const upserts = next.filter(o => prevMap.get(o.id) !== JSON.stringify(o));
+  const deletes = prev.filter(o => !nextIds.has(o.id)).map(o => o.id);
+  if (!upserts.length && !deletes.length) return;
+
+  (async () => {
+    try {
+      const isSup = state.currentUser && state.currentUser.role === 'supervisor';
+      if (table === 'announcements' && !isSup) {
+        // El ingeniero solo puede registrar su "Enterado"
+        const me = state.currentUser && state.currentUser.id;
+        for (const o of upserts) {
+          const old = prev.find(x => x.id === o.id);
+          const newlyAcked = o.acks && o.acks[me] && !(old && old.acks && old.acks[me]);
+          if (newlyAcked) {
+            const { error } = await sb.rpc('ack_announcement', { p_id: o.id });
+            if (error) throw error;
+          }
+        }
+        return;
+      }
+      if (upserts.length) {
+        const { error } = await sb.from(table).upsert(upserts.map(o => ({ id: o.id, data: o })));
+        if (error) throw error;
+      }
+      if (deletes.length) {
+        const { data, error } = await sb.from(table).delete().in('id', deletes).select('id');
+        if (error) throw error;
+        if ((data || []).length < deletes.length) throw new Error('sin permiso para eliminar');
+      }
+    } catch (e) {
+      console.error('[MRP] Error al guardar en Supabase', e);
+      showToast('⚠️ No se pudo guardar (' + (e.message || 'error') + '). Recargando datos…');
+      try { await loadAll(); } catch (_) {}
+      syncFromStorage(false);
+    }
+  })();
+}
+
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => syncFromStorage(false), 250);
+}
+
+function subscribeRealtime() {
+  if (!sb) return;
+  if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; }
+  rtChannel = sb.channel('mrp-ops-sync');
+  Object.entries(TABLES).forEach(([key, table]) => {
+    rtChannel.on('postgres_changes', { event: '*', schema: 'public', table }, payload => {
+      if (payload.eventType === 'DELETE') {
+        const id = payload.old && payload.old.id;
+        cache[key] = cache[key].filter(o => o.id !== id);
+      } else if (payload.new && payload.new.data) {
+        const o = payload.new.data;
+        const i = cache[key].findIndex(x => x.id === o.id);
+        if (i >= 0) cache[key][i] = o; else cache[key].push(o);
+      }
+      scheduleRefresh();
+    });
+  });
+  rtChannel.on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, async () => {
+    try { await refreshUsers(); scheduleRefresh(); } catch (_) {}
+  });
+  rtChannel.subscribe();
+}
+
+function stopRealtime() {
+  if (sb && rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; }
+}
+
+async function callAdminUsers(payload) {
+  const { data, error } = await sb.functions.invoke('admin-users', { body: payload });
+  if (error) {
+    let msg = error.message;
+    try { const b = await error.context.json(); if (b && b.error) msg = b.error; } catch (_) {}
+    throw new Error(msg);
+  }
+  if (data && data.error) throw new Error(data.error);
+  return data;
+}
+
+function enterAs(user) {
+  state.currentUser = user;
+  if (user.role === 'supervisor') {
+    state.view = 'supervisor';
+    state.supervisorTab = 'report';
+  } else {
+    state.view = 'engineer';
+    state.showAnnouncements = getUnackedAnnouncements(user.id).length > 0;
+    const wk = getCurrentWeek();
+    state.selectedWeek = wk.week;
+    state.selectedYear = wk.year;
+  }
+}
+
+function saveSession() {
+  try {
+    if (!state.currentUser) {
+      sessionStorage.removeItem('mrp_ops_tab_session');
+      return;
+    }
+    sessionStorage.setItem('mrp_ops_tab_session', JSON.stringify({
+      userId: state.currentUser.id,
+      view: state.view,
+      supervisorTab: state.supervisorTab,
+      selectedWeek: state.selectedWeek,
+      selectedYear: state.selectedYear,
+    }));
+  } catch (e) {}
+}
+
+function restoreSession() {
+  try {
+    const raw = sessionStorage.getItem('mrp_ops_tab_session');
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    const u = getUsers().find(x => x.id === s.userId && x.isActive !== false);
+    if (!u) { sessionStorage.removeItem('mrp_ops_tab_session'); return; }
+    state.currentUser = u;
+    state.view = u.role === 'supervisor' ? 'supervisor' : 'engineer';
+    if (s.supervisorTab) state.supervisorTab = s.supervisorTab;
+    if (s.selectedWeek)  state.selectedWeek  = s.selectedWeek;
+    if (s.selectedYear)  state.selectedYear  = s.selectedYear;
+    if (u.role !== 'supervisor') {
+      state.showAnnouncements = getUnackedAnnouncements(u.id).length > 0;
+    }
+  } catch (e) {}
+}
+
+function syncFromStorage(showFeedback = false) {
+  if (state.view === 'login' || !state.currentUser) return;
+  const freshUser = getUsers().find(x => x.id === state.currentUser.id);
+  if (!freshUser || freshUser.isActive === false) {
+    logout();
+    showToast('Tu sesión ha sido cerrada o desactivada.');
+    return;
+  }
+  state.currentUser = freshUser;
+
+  if (state.view === 'engineer') {
+    const wrap = document.getElementById('kanban-wrapper');
+    if (wrap) {
+      wrap.innerHTML = renderEngineerSummaryBar() + renderKanbanBoard();
+    }
+    const ws = document.getElementById('eng-week-sel');
+    const ys = document.getElementById('eng-year-sel');
+    const lbl = document.getElementById('week-range-label');
+    if (ws) ws.value = String(state.selectedWeek);
+    if (ys) ys.value = String(state.selectedYear);
+    if (lbl) {
+      const wk = getWeekDateRange(state.selectedWeek, state.selectedYear);
+      lbl.textContent = `${wk.startFmt} – ${wk.endFmt}`;
+    }
+    updateEngineerAvisosBtn();
+  } else if (state.view === 'supervisor') {
+    const tc = document.getElementById('tab-content');
+    if (tc) {
+      tc.innerHTML = renderSupervisorTabContent();
+      attachTabContentEvents();
+    }
+  }
+  if (showFeedback) showToast('✓ Datos sincronizados');
+}
+
+function getUsers()         { return ls('ops_users') || []; }
+function getActivities()    { return ls('ops_activities') || []; }
+function getAnnouncements() { return ls('ops_announcements') || []; }
+function getCategories()    { return ls('ops_categories') || []; }
+
+function saveUsers(arr)         { ls('ops_users', arr); }
+function saveActivities(arr)    { ls('ops_activities', arr); }
+function saveAnnouncements(arr) { ls('ops_announcements', arr); }
+function saveCategories(arr)    { ls('ops_categories', arr); }
+
+function initData() { /* Los datos iniciales se cargan con la migración SQL */ }
+
+// =====================================================================
+// UTILITIES
+// =====================================================================
+function generateId() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random()*16|0;
+    return (c==='x'?r:(r&0x3|0x8)).toString(16);
+  });
+}
+
+function getWeekNumber(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00Z');
+  const jan1 = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const dayOfYear = Math.floor((d - jan1) / 86400000) + 1;
+  const jan1DayOfWeek = jan1.getUTCDay() || 7;
+  const weekNum = Math.ceil((dayOfYear + jan1DayOfWeek - 2) / 7);
+  return { week: weekNum || 1, year: d.getUTCFullYear() };
+}
+
+function getWeekDateRange(week, year) {
+  const jan1 = new Date(Date.UTC(year, 0, 1));
+  const jan1Day = jan1.getUTCDay() || 7;
+  const daysToMonday = -(jan1Day - 2);
+  const firstMonday = new Date(jan1.getTime() + daysToMonday * 86400000);
+  const weekStart = new Date(firstMonday.getTime() + (week - 1) * 7 * 86400000);
+  const weekEnd   = new Date(weekStart.getTime() + 6 * 86400000);
+  return {
+    start:    weekStart.toISOString().slice(0,10),
+    end:      weekEnd.toISOString().slice(0,10),
+    startFmt: fmtDate(weekStart.toISOString().slice(0,10)),
+    endFmt:   fmtDate(weekEnd.toISOString().slice(0,10)),
+  };
+}
+
+function fmtDate(dateStr) {
+  if (!dateStr) return '';
+  const [y,m,d] = dateStr.split('-');
+  const months = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  return `${parseInt(d)} ${months[parseInt(m)-1]} ${y}`;
+}
+
+function fmtDateTime(isoStr) {
+  if (!isoStr) return '';
+  const dt = new Date(isoStr);
+  if (isNaN(dt.getTime())) return '';
+  return dt.toLocaleString('es-MX', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+}
+
+function getUnackedAnnouncements(userId) {
+  if (!userId) return [];
+  return getAnnouncements().filter(a => a.isActive && !(a.acks && a.acks[userId]));
+}
+
+function formatMinutes(mins) {
+  if (mins === null || mins === undefined || isNaN(mins)) return '-';
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h === 0) return `${m}m`;
+  if (m === 0) return `${h}h`;
+  return `${h}h ${m}m`;
+}
+
+function getWeightedScore(activities) {
+  const cats = getCategories();
+  return activities.reduce((sum, a) => {
+    const cat = cats.find(c => c.id === a.categoryId);
+    const w = cat ? cat.weight : 1.0;
+    return sum + (a.timeMinutes || 0) * w;
+  }, 0);
+}
+
+function completionRate(activities) {
+  if (!activities.length) return 0;
+  return Math.round(activities.filter(a => a.status === 'completed').length / activities.length * 100);
+}
+
+function statusLabel(s) {
+  return { urgent:'Prioritaria', assigned:'Asignada', pending:'Pendiente', in_progress:'En Proceso', completed:'Finalizada' }[s] || s;
+}
+
+function isPoolActivity(a) {
+  return Boolean(a && (a.isOpenPool || !a.engineerId));
+}
+
+function getActivityOrigin(a) {
+  if (a && (a.origin === 'supervisor' || a.origin === 'proactive')) return a.origin;
+  return (a && (a.assignedBy || a.isOpenPool)) ? 'supervisor' : 'proactive';
+}
+
+function originLabel(origin) {
+  return origin === 'supervisor' ? 'Asignada por supervisor' : 'Proactivo';
+}
+
+function originBadgeHtml(a) {
+  const o = getActivityOrigin(a);
+  return o === 'supervisor'
+    ? `<span class="badge" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; font-size:11px;">📌 Asignada por supervisor</span>`
+    : `<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #bbf7d0; font-size:11px;">⚡ Proactivo</span>`;
+}
+
+function statusColor(s, lightTheme = false) {
+  if (lightTheme) {
+    return { urgent:'#dc2626', assigned:'#2563eb', pending:'#d97706', in_progress:'#7c3aed', completed:'#16a34a' }[s] || '#475569';
+  }
+  return { urgent:'#ef4444', assigned:'#60a5fa', pending:'#f59e0b', in_progress:'#a78bfa', completed:'#4ade80' }[s] || '#94a3b8';
+}
+
+function typeIcon(t)  { return { maintenance:'🔧', warning:'⚠️', info:'ℹ️', alert:'🚨' }[t] || 'ℹ️'; }
+function typeBadge(t) { return { maintenance:'ann-maintenance', warning:'ann-warning', info:'ann-info', alert:'ann-alert' }[t] || 'ann-info'; }
+function typeLabel(t) { return { maintenance:'Mantenimiento', warning:'Advertencia', info:'Información', alert:'Alerta' }[t] || t; }
+
+function escHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+function getCurrentWeek() {
+  return getWeekNumber(new Date().toISOString().slice(0,10));
+}
+
+function showToast(msg) {
+  const existing = document.getElementById('app-toast');
+  if (existing) existing.remove();
+  const el = document.createElement('div');
+  el.id = 'app-toast';
+  el.className = 'toast-msg';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => { if (el.parentNode) el.remove(); }, 3200);
+}
+
+// =====================================================================
+// RENDER ENGINE
+// =====================================================================
+function render() {
+  document.body.className = (state.view === 'supervisor' || state.view === 'engineer') ? 'light-theme' : '';
+  const app = document.getElementById('app');
+  if (state.view === 'login') {
+    app.innerHTML = renderLogin();
+    attachLoginEvents();
+  } else if (state.view === 'engineer') {
+    app.innerHTML = renderEngineerLayout();
+    attachEngineerEvents();
+    if (state.showAnnouncements) showAnnouncementsModal();
+  } else if (state.view === 'supervisor') {
+    app.innerHTML = renderSupervisorLayout();
+    attachSupervisorEvents();
+  }
+}
+
+// =====================================================================
+// LOGIN
+// =====================================================================
+function renderLogin() {
+  return `
+  <div class="login-bg" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1rem;">
+    <div style="width:100%;max-width:380px;" class="fade-in">
+      <div style="text-align:center; margin-bottom:28px;">
+        <img src="${MRP_LOGO_DATA_URI}" alt="MRP Technology Solutions" class="brand-logo-dark" style="height:58px; width:auto; max-width:260px; margin:0 auto 12px;">
+        <p style="color:var(--muted-foreground); font-size:14px; margin:0; letter-spacing:0.3px;">Sistema de Control Operativo</p>
+      </div>
+      <div style="background:var(--card); border:1px solid var(--border); border-radius:16px; padding:28px 24px; box-shadow:0 20px 60px rgba(0,0,0,0.5);">
+        <div id="login-error" style="display:none; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); border-radius:8px; padding:10px 14px; margin-bottom:16px; font-size:13px; color:#fca5a5;">
+          ✕ Credenciales incorrectas. Intente de nuevo.
+        </div>
+        <div style="margin-bottom:14px;">
+          <label>Usuario</label>
+          <input id="login-user" type="text" placeholder="Ingresa tu usuario" autocomplete="username" style="margin-top:4px;">
+        </div>
+        <div style="margin-bottom:20px;">
+          <label>Contraseña</label>
+          <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password" style="margin-top:4px;">
+        </div>
+        <button id="btn-login" class="btn btn-primary" style="width:100%; justify-content:center; padding:10px 16px; font-size:15px;">
+          Iniciar Sesión →
+        </button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function attachLoginEvents() {
+  const doLogin = async () => {
+    const u = (document.getElementById('login-user').value || '').trim().toLowerCase();
+    const p = (document.getElementById('login-pass').value || '').trim();
+    const errEl = document.getElementById('login-error');
+    const btn = document.getElementById('btn-login');
+    const fail = (msg) => { errEl.textContent = msg; errEl.style.display = 'block'; if (btn) btn.disabled = false; };
+    if (!sb) return fail('✕ La aplicación no está configurada (falta config.js).');
+    if (!u || !p) return fail('✕ Escribe tu usuario y contraseña.');
+    if (btn) btn.disabled = true;
+
+    const email = u.includes('@') ? u : `${u}@${LOGIN_EMAIL_DOMAIN}`;
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: p });
+    if (error) {
+      return fail(/banned/i.test(error.message)
+        ? '✕ Esta cuenta se encuentra desactivada. Contacte al supervisor.'
+        : '✕ Credenciales incorrectas. Intente de nuevo.');
+    }
+    try {
+      await loadAll();
+    } catch (e) {
+      await sb.auth.signOut();
+      return fail('✕ No se pudieron cargar los datos: ' + (e.message || 'error de red'));
+    }
+    const found = getUsers().find(x => x.authId === data.user.id);
+    if (!found || found.isActive === false) {
+      await sb.auth.signOut();
+      return fail('✕ Esta cuenta se encuentra desactivada o no tiene perfil. Contacte al supervisor.');
+    }
+    enterAs(found);
+    subscribeRealtime();
+    saveSession();
+    render();
+  };
+  document.getElementById('btn-login').addEventListener('click', doLogin);
+  document.getElementById('login-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+  document.getElementById('login-user').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('login-pass').focus(); });
+}
+
+function logout() {
+  stopRealtime();
+  if (sb) sb.auth.signOut().catch(() => {});
+  Object.keys(cache).forEach(k => { cache[k] = []; });
+  state.currentUser = null;
+  state.view = 'login';
+  state.showAnnouncements = false;
+  state.modal = null;
+  tempEvidence = [];
+  actFilter = { engineer:'', category:'', status:'', origin:'', dateFrom:'', dateTo:'', search:'' };
+  saveSession();
+  render();
+}
+
+// =====================================================================
+// ANNOUNCEMENTS MODAL (CON CONFIRMACIÓN DE "ENTERADO")
+// =====================================================================
+let annModalShowAll = false;
+
+function showAnnouncementsModal(showAll = false) {
+  annModalShowAll = showAll;
+  const uid = state.currentUser ? state.currentUser.id : '';
+  const allActive = getAnnouncements().filter(a => a.isActive);
+  const pending = getUnackedAnnouncements(uid);
+  const list = showAll
+    ? [...allActive].sort((a, b) => {
+        const aAck = !!(a.acks && a.acks[uid]);
+        const bAck = !!(b.acks && b.acks[uid]);
+        return Number(aAck) - Number(bAck);
+      })
+    : pending;
+
+  if (!list.length) {
+    state.showAnnouncements = false;
+    const old = document.getElementById('ann-modal-overlay');
+    if (old) old.remove();
+    if (showAll) showToast('No hay avisos activos en este momento');
+    return;
+  }
+
+  const existing = document.getElementById('ann-modal-overlay');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'ann-modal-overlay';
+  overlay.className = 'ann-modal-overlay';
+  overlay.innerHTML = `
+    <div style="background:var(--card); border:1px solid var(--border); border-radius:16px; max-width:560px; width:100%; max-height:85vh; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(15,23,42,0.2);" class="fade-in">
+      <div style="padding:20px 24px 14px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-shrink:0;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:24px;">📢</span>
+          <div>
+            <h2 style="font-size:16px; font-weight:700; margin:0; color:#0f172a;">${showAll ? 'Tablero de Avisos (Historial Activo)' : 'Avisos Importantes Pendientes'}</h2>
+            <p style="font-size:12px; color:#475569; margin:2px 0 0;">
+              ${pending.length ? `${pending.length} aviso(s) pendiente(s) de confirmar "Enterado"` : 'Todos los avisos activos han sido confirmados'}
+            </p>
+          </div>
+        </div>
+        <button id="close-ann-x" style="background:none;border:none;color:#64748b;font-size:22px;cursor:pointer;line-height:1;">×</button>
+      </div>
+      <div style="padding:16px 24px; overflow-y:auto; flex:1;">
+        ${list.map(a => {
+          const ackInfo = a.acks && a.acks[uid];
+          return `
+          <div class="${typeBadge(a.type)}" style="border-radius:10px; padding:12px 14px; margin-bottom:10px;">
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+              <span style="font-size:18px;">${typeIcon(a.type)}</span>
+              <span style="font-weight:700; font-size:14px; color:#0f172a;">${escHtml(a.title)}</span>
+              <span style="margin-left:auto; font-size:11px; color:#334155; background:#ffffff; border:1px solid #cbd5e1; padding:2px 8px; border-radius:999px; font-weight:600;">${typeLabel(a.type)}</span>
+            </div>
+            <p style="font-size:13px; color:#1e293b; margin:0 0 10px; line-height:1.6;">${escHtml(a.content)}</p>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; border-top:1px solid rgba(15,23,42,0.08); padding-top:8px;">
+              <span style="font-size:11px; color:#64748b;">Publicado por ${escHtml(a.authorName)} · ${fmtDateTime(a.createdAt)}</span>
+              ${ackInfo
+                ? `<span class="badge" style="background:#dcfce7; color:#166534; border:1px solid #bbf7d0; font-size:11px;">✓ Enterado · ${fmtDateTime(ackInfo.at)}</span>`
+                : `<button onclick="ackAnnouncement('${a.id}')" class="btn btn-primary btn-xs">✓ Confirmar Enterado</button>`
+              }
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+      <div style="padding:14px 24px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; flex-shrink:0;">
+        <span style="font-size:12px; color:#64748b;">Los avisos confirmados no volverán a mostrarse al iniciar sesión.</span>
+        <div style="display:flex; gap:8px;">
+          <button id="dismiss-ann-btn" class="btn btn-ghost btn-sm">Cerrar</button>
+          ${pending.length ? `<button id="ack-all-ann-btn" class="btn btn-primary btn-sm">✓ Confirmar todos como Enterado</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+
+  const closeAnnModal = () => {
+    overlay.remove();
+    state.showAnnouncements = false;
+  };
+  document.getElementById('dismiss-ann-btn').addEventListener('click', closeAnnModal);
+  document.getElementById('close-ann-x').addEventListener('click', closeAnnModal);
+  const ackAllBtn = document.getElementById('ack-all-ann-btn');
+  if (ackAllBtn) ackAllBtn.addEventListener('click', ackAllAnnouncements);
+}
+
+function updateEngineerAvisosBtn() {
+  const btn = document.getElementById('btn-eng-avisos');
+  if (!btn || !state.currentUser) return;
+  const pendingCount = getUnackedAnnouncements(state.currentUser.id).length;
+  btn.innerHTML = `📢 Avisos${pendingCount ? ` <span class="badge" style="background:#dc2626;color:#ffffff;font-size:11px;padding:1px 6px;">${pendingCount}</span>` : ''}`;
+}
+
+function ackAnnouncement(annId) {
+  if (!state.currentUser) return;
+  const announcements = getAnnouncements();
+  const idx = announcements.findIndex(a => a.id === annId);
+  if (idx === -1) return;
+  const acks = announcements[idx].acks ? { ...announcements[idx].acks } : {};
+  acks[state.currentUser.id] = { at: new Date().toISOString(), name: state.currentUser.name };
+  announcements[idx] = { ...announcements[idx], acks };
+  saveAnnouncements(announcements);
+  updateEngineerAvisosBtn();
+
+  const remaining = getUnackedAnnouncements(state.currentUser.id);
+  if (!annModalShowAll && remaining.length === 0) {
+    const overlay = document.getElementById('ann-modal-overlay');
+    if (overlay) overlay.remove();
+    state.showAnnouncements = false;
+    showToast('✓ Enterado registrado');
+  } else {
+    showAnnouncementsModal(annModalShowAll);
+    showToast('✓ Enterado registrado');
+  }
+}
+
+function ackAllAnnouncements() {
+  if (!state.currentUser) return;
+  const now = new Date().toISOString();
+  const uid = state.currentUser.id;
+  const uname = state.currentUser.name;
+  const announcements = getAnnouncements().map(a => {
+    if (!a.isActive) return a;
+    const acks = a.acks ? { ...a.acks } : {};
+    if (!acks[uid]) acks[uid] = { at: now, name: uname };
+    return { ...a, acks };
+  });
+  saveAnnouncements(announcements);
+  updateEngineerAvisosBtn();
+  const overlay = document.getElementById('ann-modal-overlay');
+  if (overlay) overlay.remove();
+  state.showAnnouncements = false;
+  showToast('✓ Todos los avisos confirmados como Enterado');
+}
+
+// =====================================================================
+// ENGINEER DASHBOARD
+// =====================================================================
+function renderEngineerLayout() {
+  return `
+  <div>
+    ${renderEngineerNav()}
+    <div id="kanban-wrapper" style="padding:16px 20px;">
+      ${renderEngineerSummaryBar()}
+      ${renderKanbanBoard()}
+    </div>
+    <button class="fab" id="fab-add" title="Nueva actividad">+</button>
+    <div id="modal-container"></div>
+  </div>`;
+}
+
+function renderEngineerSummaryBar() {
+  const allActivities = getActivities();
+  const myAll  = allActivities.filter(a => a.engineerId === state.currentUser.id && !isPoolActivity(a));
+  const poolAll = allActivities.filter(a => isPoolActivity(a) && a.status === 'assigned');
+
+  const myWeek = myAll.filter(a => a.weekNumber === state.selectedWeek && a.year === state.selectedYear);
+  const poolWeek = poolAll.filter(a => a.weekNumber === state.selectedWeek && a.year === state.selectedYear);
+  const totalMins = myWeek.reduce((s, a) => s + (a.timeMinutes || 0), 0);
+  const wk = getWeekDateRange(state.selectedWeek, state.selectedYear);
+
+  const weekBuckets = {};
+  [...myAll, ...poolAll].forEach(a => {
+    const key = `${a.year}-${String(a.weekNumber).padStart(2,'0')}`;
+    if (!weekBuckets[key]) weekBuckets[key] = { week: a.weekNumber, year: a.year, count: 0, poolCount: 0 };
+    if (isPoolActivity(a)) weekBuckets[key].poolCount++;
+    else weekBuckets[key].count++;
+  });
+  const sortedBuckets = Object.values(weekBuckets).sort((a,b) => (b.year - a.year) || (b.week - a.week)).slice(0, 8);
+
+  return `
+  <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; flex-wrap:wrap; background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; box-shadow:0 1px 2px rgba(15,23,42,0.04);">
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:13px;">
+      <span style="font-weight:700; color:#0f172a;">📅 Semana ${state.selectedWeek}/${state.selectedYear}</span>
+      <span style="color:#64748b;">${wk.startFmt} – ${wk.endFmt}</span>
+      <span class="badge" style="background:#dbeafe; color:#1d4ed8;">${myWeek.length} mía(s)</span>
+      ${poolWeek.length ? `<span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a;">🌐 ${poolWeek.length} disponible(s) en Asignada</span>` : ''}
+      <span class="badge" style="background:#f1f5f9; color:#334155; border:1px solid #e2e8f0;">⏱ ${formatMinutes(totalMins)}</span>
+    </div>
+    ${sortedBuckets.length ? `
+    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+      <span style="font-size:12px; color:#64748b;">Semanas con actividad:</span>
+      ${sortedBuckets.map(b => {
+        const active = b.week === state.selectedWeek && b.year === state.selectedYear;
+        const tot = b.count + b.poolCount;
+        return `<button onclick="jumpEngineerWeek(${b.week},${b.year})" class="btn btn-xs" style="${active ? 'background:#2563eb;color:#ffffff;' : 'background:#f8fafc;color:#334155;border:1px solid #cbd5e1;'}">S${b.week}/${b.year} (${tot})</button>`;
+      }).join('')}
+    </div>` : ''}
+  </div>`;
+}
+
+function jumpEngineerWeek(week, year) {
+  state.selectedWeek = week;
+  state.selectedYear = year;
+  saveSession();
+  syncFromStorage(false);
+}
+
+function renderEngineerNav() {
+  const wk = getWeekDateRange(state.selectedWeek, state.selectedYear);
+  const pendingCount = getUnackedAnnouncements(state.currentUser.id).length;
+  return `
+  <nav class="nav-bar">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <img src="${MRP_LOGO_DATA_URI}" alt="MRP Technology Solutions" class="brand-logo-light" style="height:34px; width:auto; max-width:175px;">
+      <span style="font-size:12px; background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; border-radius:999px; padding:2px 10px; font-weight:700; letter-spacing:0.4px;">INGENIERO</span>
+    </div>
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <div style="display:flex; align-items:center; gap:6px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:4px 10px;">
+        <span style="font-size:12px; color:#475569; font-weight:500;">Semana</span>
+        <select id="eng-week-sel" style="background:transparent; border:none; color:#0f172a; font-size:14px; font-weight:700; width:56px; padding:2px; outline:none; box-shadow:none;">
+          ${Array.from({length:53},(_,i)=>`<option value="${i+1}" ${i+1===state.selectedWeek?'selected':''}>${i+1}</option>`).join('')}
+        </select>
+        <select id="eng-year-sel" style="background:transparent; border:none; color:#475569; font-size:13px; font-weight:700; width:64px; padding:2px; outline:none; box-shadow:none;">
+          ${[2025,2026,2027].map(y=>`<option value="${y}" ${y===state.selectedYear?'selected':''}>${y}</option>`).join('')}
+        </select>
+        <span class="hidden lg:inline" style="font-size:12px; color:#64748b;" id="week-range-label">${wk.startFmt} – ${wk.endFmt}</span>
+      </div>
+      <button id="btn-eng-avisos" class="btn btn-ghost btn-sm" title="Consultar historial de avisos">📢 Avisos${pendingCount ? ` <span class="badge" style="background:#dc2626;color:#ffffff;font-size:11px;padding:1px 6px;">${pendingCount}</span>` : ''}</button>
+      <button id="btn-eng-sync" class="btn btn-ghost btn-sm" title="Actualizar datos en tiempo real">🔄 Actualizar</button>
+      <div style="display:flex; align-items:center; gap:6px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:5px 10px; color:#1d4ed8;">
+        <span>👷</span>
+        <span style="font-size:13px; font-weight:700;">${escHtml(state.currentUser.name)}</span>
+      </div>
+      <button id="btn-logout" class="btn btn-ghost btn-sm">Salir →</button>
+    </div>
+  </nav>`;
+}
+
+function renderKanbanBoard() {
+  const all = getActivities();
+  const my  = all.filter(a => a.weekNumber === state.selectedWeek
+                            && a.year       === state.selectedYear
+                            && (
+                              (a.engineerId === state.currentUser.id && !isPoolActivity(a)) ||
+                              (isPoolActivity(a) && a.status === 'assigned')
+                            ));
+  const cols = [
+    { id:'urgent',      label:'PRIORITARIA / URGENTE', emoji:'🚨', headerClass:'col-urgent',   bodyClass:'body-urgent'   },
+    { id:'assigned',    label:'ASIGNADA',               emoji:'📋', headerClass:'col-assigned',  bodyClass:'body-assigned'  },
+    { id:'pending',     label:'PENDIENTE',              emoji:'⏳', headerClass:'col-pending',   bodyClass:'body-pending'   },
+    { id:'in_progress', label:'EN PROCESO',             emoji:'🔄', headerClass:'col-progress',  bodyClass:'body-progress'  },
+    { id:'completed',   label:'FINALIZADA',             emoji:'✅', headerClass:'col-done',      bodyClass:'body-done'      },
+  ];
+  return `
+  <div class="kanban-board">
+    ${cols.map(col => {
+      const cards = my.filter(a => a.status === col.id);
+      return `
+      <div class="kanban-col">
+        <div class="kanban-col-header ${col.headerClass}">
+          <span style="font-size:12px;">${col.emoji} ${col.label}</span>
+          <span style="background:rgba(255,255,255,0.2); border-radius:999px; padding:1px 8px; font-size:12px;">${cards.length}</span>
+        </div>
+        <div class="kanban-col-body ${col.bodyClass}" id="col-${col.id}"
+          ondragover="event.preventDefault(); this.classList.add('drag-over');"
+          ondragleave="this.classList.remove('drag-over');"
+          ondrop="handleDrop(event,'${col.id}')">
+          ${cards.map(a => renderActivityCard(a)).join('')}
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function renderActivityCard(a) {
+  const cats   = getCategories();
+  const cat    = cats.find(c => c.id === a.categoryId);
+  const weight = cat ? cat.weight : 1.0;
+  const hasEv  = a.evidence && a.evidence.length > 0;
+  const isUrg  = a.status === 'urgent';
+  const isPool = isPoolActivity(a);
+  return `
+  <div class="activity-card${isUrg?' urgent-card':''}" draggable="true"
+    style="${isPool ? 'border:1.5px dashed #2563eb; background:#f8faff;' : ''}"
+    ondragstart="handleDragStart(event,'${a.id}')"
+    ondragend="handleDragEnd(event)">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:5px; gap:6px;">
+      <span style="font-size:12px; font-weight:700; line-height:1.35; color:#0f172a;">${escHtml(a.categoryName)}</span>
+      ${hasEv ? `<span title="Tiene evidencias" style="font-size:13px; flex-shrink:0;">📎</span>` : ''}
+    </div>
+    ${a.unit ? `<div style="font-size:12px; color:#334155; font-weight:500; margin-bottom:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(a.unit)}</div>` : ''}
+    ${a.description ? `<div style="font-size:12px; color:#64748b; margin-bottom:8px; line-height:1.4; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">${escHtml(a.description)}</div>` : ''}
+    <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
+      <span class="badge" style="background:#dbeafe; color:#1d4ed8; font-size:11px;">S${a.weekNumber}</span>
+      <span class="badge" style="background:#ede9fe; color:#6d28d9; font-size:11px;">×${weight}</span>
+      ${a.timeMinutes ? `<span class="badge" style="background:#f1f5f9; color:#334155; border:1px solid #e2e8f0; font-size:11px;">⏱ ${formatMinutes(a.timeMinutes)}</span>` : ''}
+      ${isPool ? `<span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a; font-size:11px;">🌐 Disponible equipo</span>` : ''}
+      ${originBadgeHtml(a)}
+    </div>
+    <div style="display:flex; gap:6px; justify-content:flex-end; align-items:center; border-top:1px solid #f1f5f9; padding-top:8px; flex-wrap:wrap;">
+      ${isPool ? `<button class="btn btn-primary btn-xs" onclick="claimActivity('${a.id}')" style="margin-right:auto;">✋ Tomar actividad</button>` : ''}
+      <button class="btn btn-ghost btn-xs" onclick="openEditActivity('${a.id}')">✏️ Editar</button>
+      ${!isPool ? `<button class="btn btn-xs" style="background:#fee2e2; color:#b91c1c;" onclick="deleteActivity('${a.id}')" title="Eliminar actividad">🗑</button>` : ''}
+    </div>
+  </div>`;
+}
+
+function attachEngineerEvents() {
+  document.getElementById('btn-logout').addEventListener('click', logout);
+  const ws = document.getElementById('eng-week-sel');
+  if (ws) ws.addEventListener('change', e => {
+    state.selectedWeek = parseInt(e.target.value);
+    saveSession();
+    syncFromStorage(false);
+  });
+  const ys = document.getElementById('eng-year-sel');
+  if (ys) ys.addEventListener('change', e => {
+    state.selectedYear = parseInt(e.target.value);
+    saveSession();
+    syncFromStorage(false);
+  });
+  const avisosBtn = document.getElementById('btn-eng-avisos');
+  if (avisosBtn) avisosBtn.addEventListener('click', () => showAnnouncementsModal(true));
+  const syncBtn = document.getElementById('btn-eng-sync');
+  if (syncBtn) syncBtn.addEventListener('click', () => syncFromStorage(true));
+  document.getElementById('fab-add').addEventListener('click', () => openActivityModal(null));
+}
+
+// =====================================================================
+// DRAG & DROP
+// =====================================================================
+function handleDragStart(e, id) {
+  state.draggedActivityId = id;
+  setTimeout(() => { e.target.classList.add('dragging'); }, 0);
+  e.dataTransfer.effectAllowed = 'move';
+}
+
+function handleDragEnd(e) {
+  e.target.classList.remove('dragging');
+  document.querySelectorAll('.kanban-col-body').forEach(c => c.classList.remove('drag-over'));
+}
+
+function claimActivity(id) {
+  const activities = getActivities();
+  const idx = activities.findIndex(a => a.id === id);
+  if (idx === -1) { syncFromStorage(false); return; }
+  const act = activities[idx];
+  if (!isPoolActivity(act)) {
+    showToast(`⚠️ Esta actividad ya fue tomada por ${act.engineerName || 'otro ingeniero'}`);
+    syncFromStorage(false);
+    return;
+  }
+  const now = new Date().toISOString();
+  activities[idx] = {
+    ...act,
+    engineerId: state.currentUser.id,
+    engineerName: state.currentUser.name,
+    isOpenPool: false,
+    status: 'in_progress',
+    claimedAt: now,
+    updatedAt: now,
+  };
+  saveActivities(activities);
+  syncFromStorage(false);
+  showToast('✓ Actividad tomada y movida a En Proceso');
+}
+
+function handleDrop(e, newStatus) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  if (!state.draggedActivityId) return;
+  const activities = getActivities();
+  const idx = activities.findIndex(a => a.id === state.draggedActivityId);
+  state.draggedActivityId = null;
+  if (idx === -1) { syncFromStorage(false); return; }
+
+  const act = activities[idx];
+  if (isPoolActivity(act)) {
+    if (newStatus === 'assigned') return;
+    const now = new Date().toISOString();
+    activities[idx] = {
+      ...act,
+      engineerId: state.currentUser.id,
+      engineerName: state.currentUser.name,
+      isOpenPool: false,
+      status: newStatus,
+      claimedAt: now,
+      updatedAt: now,
+    };
+    saveActivities(activities);
+    syncFromStorage(false);
+    showToast(`✓ Actividad tomada y movida a ${statusLabel(newStatus)}`);
+    return;
+  }
+
+  if (act.engineerId !== state.currentUser.id) {
+    showToast(`⚠️ Esta actividad ya pertenece a ${act.engineerName || 'otro ingeniero'}`);
+    syncFromStorage(false);
+    return;
+  }
+
+  activities[idx] = { ...act, status: newStatus, updatedAt: new Date().toISOString() };
+  saveActivities(activities);
+  syncFromStorage(false);
+  showToast(`✓ Movida a ${statusLabel(newStatus)}`);
+}
+
+// =====================================================================
+// ENGINEER ACTIVITY MODAL
+// =====================================================================
+function openActivityModal(actId) {
+  tempEvidence = [];
+  const cats = getCategories();
+  let act = null;
+  if (actId) {
+    act = getActivities().find(a => a.id === actId);
+    if (!act) { showToast('La actividad ya no está disponible.'); syncFromStorage(false); return; }
+    if (!isPoolActivity(act) && act.engineerId !== state.currentUser.id) {
+      showToast(`⚠️ Esta actividad ya fue tomada por ${act.engineerName}`);
+      syncFromStorage(false);
+      return;
+    }
+    tempEvidence = act.evidence ? [...act.evidence] : [];
+  }
+  const isPool = act ? isPoolActivity(act) : false;
+  const today  = new Date().toISOString().slice(0,10);
+  const dateVal = act ? act.date : today;
+  const wk     = getWeekNumber(dateVal);
+
+  const statusOpts = [
+    {v:'urgent',label:'🚨 Prioritaria/Urgente'},
+    {v:'assigned',label:'📋 Asignada'},
+    {v:'pending',label:'⏳ Pendiente'},
+    {v:'in_progress',label:'🔄 En Proceso'},
+    {v:'completed',label:'✅ Finalizada'},
+  ];
+
+  const catOpts = cats.map(c =>
+    `<option value="${c.id}" ${act && act.categoryId===c.id ? 'selected' : ''}>${escHtml(c.name)} (×${c.weight})</option>`
+  ).join('');
+
+  const defaultStatus = isPool ? 'in_progress' : (act ? act.status : 'pending');
+  const statusOptsHtml = statusOpts.map(s =>
+    `<option value="${s.v}" ${defaultStatus===s.v?'selected':''}>${s.label}</option>`
+  ).join('');
+
+  const html = `
+  <div class="modal-overlay" id="act-modal-overlay" onclick="if(event.target.id==='act-modal-overlay')closeModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2 style="font-size:16px; font-weight:700; margin:0;">${act?'✏️ Editar Actividad':'➕ Nueva Actividad'}</h2>
+        <button onclick="closeModal()" style="background:none;border:none;color:var(--muted-foreground);font-size:22px;cursor:pointer;line-height:1;">×</button>
+      </div>
+      <div class="modal-body">
+        ${isPool ? `<div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:12px; color:#1e3a8a;">🌐 Esta actividad está abierta para el equipo. Al guardar cambios se asignará automáticamente a tu nombre (<strong>${escHtml(state.currentUser.name)}</strong>).</div>` : ''}
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label>Fecha *</label>
+            <input type="date" id="f-date" value="${dateVal}" style="margin-top:4px;">
+            <div style="font-size:11px; color:var(--muted-foreground); margin-top:4px;" id="week-display">Semana ${wk.week} de ${wk.year}</div>
+          </div>
+          <div>
+            <label>Estado *</label>
+            <select id="f-status" style="margin-top:4px;">${statusOptsHtml}</select>
+          </div>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label>Categoría *</label>
+          <select id="f-cat" style="margin-top:4px;">
+            <option value="">— Selecciona una categoría —</option>
+            ${catOpts}
+          </select>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label>Unidad / Ticket / Lugar / Validador</label>
+          <input type="text" id="f-unit" value="${escHtml(act?act.unit:'')}" placeholder="Ej: TVM-034, F-2024-001, Línea 3..." style="margin-top:4px;">
+        </div>
+        <div style="margin-bottom:12px;">
+          <label>Descripción</label>
+          <textarea id="f-desc" rows="2" placeholder="Describe la actividad realizada..." style="margin-top:4px; resize:vertical;">${escHtml(act?act.description:'')}</textarea>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label>Comentarios / Observaciones</label>
+          <textarea id="f-comments" rows="2" placeholder="Observaciones adicionales..." style="margin-top:4px; resize:vertical;">${escHtml(act?act.comments:'')}</textarea>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+          <div>
+            <label>Tiempo Invertido (min)</label>
+            <input type="number" id="f-time" value="${act&&act.timeMinutes?act.timeMinutes:''}" min="0" placeholder="0" style="margin-top:4px;">
+          </div>
+          <div>
+            <label>Tiempo Estimado (min)</label>
+            <input type="number" id="f-est" value="${act&&act.estimatedMinutes?act.estimatedMinutes:''}" min="0" placeholder="0" style="margin-top:4px;">
+          </div>
+        </div>
+        <div>
+          <label>📎 Evidencias</label>
+          <div id="evidence-list" style="margin-top:6px;">${renderEvidenceList()}</div>
+          <div style="display:flex; gap:6px; margin-top:8px; align-items:flex-end;">
+            <div style="flex:1;">
+              <label style="font-size:11px;">Nombre de archivo o URL</label>
+              <input type="text" id="ev-name-input" placeholder="archivo.pdf o https://..." style="margin-top:2px; font-size:12px;">
+            </div>
+            <button onclick="addEvidenceFile()" class="btn btn-ghost btn-xs" style="white-space:nowrap; flex-shrink:0;">📄 Archivo</button>
+            <button onclick="addEvidenceUrl()" class="btn btn-ghost btn-xs" style="white-space:nowrap; flex-shrink:0;">🔗 URL</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button onclick="closeModal()" class="btn btn-ghost">Cancelar</button>
+        <button onclick="saveActivity('${actId||''}')" class="btn btn-primary">💾 ${act?'Guardar Cambios':'Crear Actividad'}</button>
+      </div>
+    </div>
+  </div>`;
+
+  const container = document.getElementById('modal-container');
+  if (container) container.innerHTML = html;
+
+  document.getElementById('f-date').addEventListener('change', e => {
+    if (!e.target.value) return;
+    const wk2 = getWeekNumber(e.target.value);
+    document.getElementById('week-display').textContent = `Semana ${wk2.week} de ${wk2.year}`;
+  });
+}
+
+function renderEvidenceList() {
+  const isLight = state.view === 'supervisor' || state.view === 'engineer';
+  return tempEvidence.map((ev,i) => `
+    <div style="display:flex; align-items:center; gap:8px; background:${isLight?'#f8fafc':'rgba(255,255,255,0.05)'}; border:${isLight?'1px solid #e2e8f0':'none'}; border-radius:6px; padding:6px 10px; margin-top:6px;">
+      <span style="font-size:15px;">${ev.type==='url'?'🔗':'📄'}</span>
+      <span style="font-size:12px; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(ev.name)}</span>
+      <button onclick="removeEvidence(${i})" style="background:${isLight?'#fee2e2':'rgba(239,68,68,0.2)'}; border:none; color:${isLight?'#b91c1c':'#fca5a5'}; border-radius:4px; padding:2px 7px; cursor:pointer; font-size:11px; flex-shrink:0;">×</button>
+    </div>`).join('');
+}
+
+function openEditActivity(id) { openActivityModal(id); }
+
+function addEvidenceFile() {
+  const name = (document.getElementById('ev-name-input').value || '').trim();
+  if (!name) { document.getElementById('ev-name-input').focus(); return; }
+  tempEvidence.push({ name, type:'file', url:'' });
+  document.getElementById('ev-name-input').value = '';
+  document.getElementById('evidence-list').innerHTML = renderEvidenceList();
+}
+
+function addEvidenceUrl() {
+  const url = (document.getElementById('ev-name-input').value || '').trim();
+  if (!url) { document.getElementById('ev-name-input').focus(); return; }
+  tempEvidence.push({ name:url, type:'url', url });
+  document.getElementById('ev-name-input').value = '';
+  document.getElementById('evidence-list').innerHTML = renderEvidenceList();
+}
+
+function removeEvidence(i) {
+  tempEvidence.splice(i, 1);
+  document.getElementById('evidence-list').innerHTML = renderEvidenceList();
+}
+
+function saveActivity(actId) {
+  const dateVal  = document.getElementById('f-date').value;
+  const catId    = document.getElementById('f-cat').value;
+  const status   = document.getElementById('f-status').value;
+  const unit     = (document.getElementById('f-unit').value || '').trim();
+  const desc     = (document.getElementById('f-desc').value || '').trim();
+  const comments = (document.getElementById('f-comments').value || '').trim();
+  const time     = parseInt(document.getElementById('f-time').value) || 0;
+  const est      = parseInt(document.getElementById('f-est').value) || 0;
+
+  if (!dateVal || !catId) { alert('Por favor completa Fecha y Categoría.'); return; }
+
+  const cats = getCategories();
+  const cat  = cats.find(c => c.id === catId);
+  const wk   = getWeekNumber(dateVal);
+  const activities = getActivities();
+
+  if (actId) {
+    const idx = activities.findIndex(a => a.id === actId);
+    if (idx === -1) { alert('La actividad ya no existe.'); closeModal(); syncFromStorage(false); return; }
+    const existing = activities[idx];
+    const poolClaim = isPoolActivity(existing);
+    if (!poolClaim && existing.engineerId !== state.currentUser.id) {
+      alert(`Esta actividad ya fue tomada o pertenece a ${existing.engineerName || 'otro ingeniero'}.`);
+      closeModal();
+      syncFromStorage(false);
+      return;
+    }
+    const now = new Date().toISOString();
+    activities[idx] = {
+      ...existing,
+      engineerId: state.currentUser.id,
+      engineerName: state.currentUser.name,
+      isOpenPool: false,
+      origin: getActivityOrigin(existing),
+      claimedAt: poolClaim ? now : existing.claimedAt,
+      categoryId: catId, categoryName: cat ? cat.name : '',
+      status, date: dateVal, weekNumber: wk.week, year: wk.year,
+      unit, description: desc, comments, timeMinutes: time, estimatedMinutes: est,
+      evidence: [...tempEvidence], updatedAt: now,
+    };
+  } else {
+    activities.push({
+      id: generateId(),
+      engineerId:    state.currentUser.id,
+      engineerName:  state.currentUser.name,
+      origin:        'proactive',
+      isOpenPool:    false,
+      categoryId:    catId,
+      categoryName:  cat ? cat.name : '',
+      status, date: dateVal, weekNumber: wk.week, year: wk.year,
+      unit, description: desc, comments, timeMinutes: time, estimatedMinutes: est,
+      evidence: [...tempEvidence],
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    });
+  }
+
+  saveActivities(activities);
+  state.selectedWeek = wk.week;
+  state.selectedYear = wk.year;
+  saveSession();
+  tempEvidence = [];
+  closeModal();
+  syncFromStorage(false);
+  showToast(`✓ Actividad guardada (Semana ${wk.week}/${wk.year})`);
+}
+
+function deleteActivity(id) {
+  if (!confirm('¿Eliminar esta actividad? Esta acción no se puede deshacer.')) return;
+  const filtered = getActivities().filter(a => !(a.id === id && a.engineerId === state.currentUser.id));
+  saveActivities(filtered);
+  syncFromStorage(false);
+  showToast('Actividad eliminada');
+}
+
+function closeModal() {
+  tempEvidence = [];
+  const o = document.getElementById('act-modal-overlay');
+  if (o) o.remove();
+  const c = document.getElementById('modal-container');
+  if (c) c.innerHTML = '';
+}
+
+// =====================================================================
+// SUPERVISOR LAYOUT (LIGHT EXECUTIVE THEME)
+// =====================================================================
+function renderSupervisorLayout() {
+  return `
+  <div>
+    ${renderSupervisorNav()}
+    ${renderSupervisorTabs()}
+    <div id="tab-content" style="padding:20px; max-width:1400px; margin:0 auto;">
+      ${renderSupervisorTabContent()}
+    </div>
+    <div id="sup-modal-container"></div>
+  </div>`;
+}
+
+function renderSupervisorNav() {
+  return `
+  <nav class="nav-bar">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <img src="${MRP_LOGO_DATA_URI}" alt="MRP Technology Solutions" class="brand-logo-light" style="height:34px; width:auto; max-width:175px;">
+      <span style="font-size:12px; background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; border-radius:999px; padding:2px 10px; font-weight:700; letter-spacing:0.4px;">SUPERVISOR</span>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <button id="btn-sup-sync" class="btn btn-ghost btn-sm" title="Actualizar datos en tiempo real">🔄 Actualizar</button>
+      <button id="btn-sup-assign-top" class="btn btn-primary btn-sm">➕ Asignar Actividad</button>
+      <span style="font-size:13px; font-weight:600; color:#334155; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:5px 10px;">👑 ${escHtml(state.currentUser.name)}</span>
+      <button id="btn-logout" class="btn btn-ghost btn-sm">Salir →</button>
+    </div>
+  </nav>`;
+}
+
+function renderSupervisorTabs() {
+  const tabs = [
+    { id:'report',         label:'📊 Reporte Semanal' },
+    { id:'activities',     label:'📋 Todas las Actividades' },
+    { id:'announcements',  label:'📢 Tablero de Avisos' },
+    { id:'catalog',        label:'📂 Catálogo' },
+    { id:'users',          label:'👥 Usuarios' },
+  ];
+  return `
+  <div class="tab-bar">
+    ${tabs.map(t => `<button class="tab-btn${state.supervisorTab===t.id?' active':''}" data-tab="${t.id}">${t.label}</button>`).join('')}
+  </div>`;
+}
+
+function renderSupervisorTabContent() {
+  if (state.supervisorTab === 'report')        return renderReportTab();
+  if (state.supervisorTab === 'activities')    return renderAllActivitiesTab();
+  if (state.supervisorTab === 'announcements') return renderAnnouncementsTab();
+  if (state.supervisorTab === 'catalog')       return renderCatalogTab();
+  if (state.supervisorTab === 'users')         return renderUsersTab();
+  return '';
+}
+
+function attachSupervisorEvents() {
+  document.getElementById('btn-logout').addEventListener('click', logout);
+  const supSync = document.getElementById('btn-sup-sync');
+  if (supSync) supSync.addEventListener('click', () => syncFromStorage(true));
+  const assignTop = document.getElementById('btn-sup-assign-top');
+  if (assignTop) assignTop.addEventListener('click', () => openSupervisorActivityModal(null));
+  document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.supervisorTab = btn.dataset.tab;
+      saveSession();
+      document.querySelectorAll('.tab-btn[data-tab]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-content').innerHTML = renderSupervisorTabContent();
+      attachTabContentEvents();
+    });
+  });
+  attachTabContentEvents();
+}
+
+function attachTabContentEvents() {
+  if (state.supervisorTab === 'report')        attachReportEvents();
+  if (state.supervisorTab === 'activities')    attachActivitiesEvents();
+  if (state.supervisorTab === 'announcements') attachAnnouncementsEvents();
+  if (state.supervisorTab === 'catalog')       attachCatalogEvents();
+  if (state.supervisorTab === 'users')         attachUsersEvents();
+}
+
+// =====================================================================
+// TAB 1 — REPORTE SEMANAL (TEMA CLARO EJECUTIVO)
+// =====================================================================
+function renderReportTab() {
+  const wk       = getWeekDateRange(state.selectedWeek, state.selectedYear);
+  const all      = getActivities();
+  const weekActs = all.filter(a => a.weekNumber === state.selectedWeek && a.year === state.selectedYear);
+
+  // Obtener ingenieros dinámicamente (activos + quienes tengan actividad registrada en la semana)
+  const allUsers = getUsers();
+  const engineersList = allUsers.filter(u =>
+    u.role === 'engineer' && (u.isActive !== false || weekActs.some(a => a.engineerId === u.id))
+  );
+
+  const stats = engineersList.map(eng => {
+    const acts     = weekActs.filter(a => a.engineerId === eng.id && !isPoolActivity(a));
+    const totalMins= acts.reduce((s,a) => s + (a.timeMinutes||0), 0);
+    const weighted = getWeightedScore(acts);
+    const cr       = completionRate(acts);
+    const avgTime  = acts.length ? Math.round(totalMins/acts.length) : 0;
+    return { eid: eng.id, name: eng.name, isActive: eng.isActive !== false, acts, count:acts.length, totalMins, weighted:Math.round(weighted), cr, avgTime };
+  });
+
+  const openPoolWeekActs = weekActs.filter(a => isPoolActivity(a));
+
+  const maxWeighted = Math.max(...stats.map(s => s.weighted), 1);
+
+  const catMap = {};
+  weekActs.forEach(a => { catMap[a.categoryName] = (catMap[a.categoryName]||0) + (a.timeMinutes||0); });
+  const catArr     = Object.entries(catMap).sort((a,b) => b[1]-a[1]).slice(0,5);
+  const maxCatMins = catArr.length ? catArr[0][1] : 1;
+
+  const catCount  = {};
+  weekActs.forEach(a => { catCount[a.categoryName] = (catCount[a.categoryName]||0)+1; });
+  const topByCount = Object.entries(catCount).sort((a,b) => b[1]-a[1])[0];
+  const topByMins  = catArr[0];
+
+  const urgentActs  = weekActs.filter(a => a.status === 'urgent');
+  const pendingActs = weekActs.filter(a => a.status === 'pending');
+
+  const withWork = stats.filter(s => s.count > 0);
+  const avgWgtd  = withWork.length ? withWork.reduce((s,x) => s+x.weighted, 0)/withWork.length : 0;
+
+  const insights = generateInsights(weekActs, stats, urgentActs, pendingActs, avgWgtd, maxWeighted);
+
+  const cards = stats.map(s => {
+    const pct = maxWeighted ? s.weighted/maxWeighted : 0;
+    const bar = Math.round(pct*100);
+    const color = pct > 0.75 ? '#16a34a' : pct > 0.4 ? '#2563eb' : pct > 0.1 ? '#d97706' : '#64748b';
+    return `
+    <div class="stat-card fade-in" style="border-top:3px solid ${color};">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <span style="font-weight:700; font-size:15px; color:#0f172a;">👷 ${escHtml(s.name)}</span>
+        <span style="font-size:12px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:999px; padding:2px 8px; color:#475569; font-weight:600;">S${state.selectedWeek}/${state.selectedYear}</span>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+        <div style="text-align:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 6px;">
+          <div style="font-size:22px; font-weight:800; color:${color};">${s.count}</div>
+          <div style="font-size:12px; color:#475569;">Actividades</div>
+        </div>
+        <div style="text-align:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 6px;">
+          <div style="font-size:18px; font-weight:800; color:${color};">${formatMinutes(s.totalMins)}</div>
+          <div style="font-size:12px; color:#475569;">Tiempo Total</div>
+        </div>
+        <div style="text-align:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 6px;">
+          <div style="font-size:20px; font-weight:800; color:#7c3aed;">${s.weighted}</div>
+          <div style="font-size:12px; color:#475569;">Carga Ponderada</div>
+        </div>
+        <div style="text-align:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 6px;">
+          <div style="font-size:20px; font-weight:800; color:${s.cr>=80?'#16a34a':s.cr>=50?'#d97706':'#dc2626'};">${s.cr}%</div>
+          <div style="font-size:12px; color:#475569;">Finalización</div>
+        </div>
+      </div>
+      <div style="font-size:12px; color:#475569; display:flex; justify-content:space-between; margin-bottom:4px;">
+        <span>Carga relativa al equipo</span><span style="font-weight:700;">${bar}%</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" style="width:${bar}%; background:linear-gradient(90deg,${color},${color}cc);"></div></div>
+    </div>`;
+  });
+
+  return `
+  <div class="fade-in">
+    <!-- Selector de semana -->
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:20px; flex-wrap:wrap;">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:8px; background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; padding:6px 12px; box-shadow:0 1px 2px rgba(15,23,42,0.04);">
+          <label style="margin:0; font-size:13px; color:#475569;">Semana:</label>
+          <select id="sup-week-sel" style="width:72px; padding:4px 8px;">
+            ${Array.from({length:53},(_,i)=>`<option value="${i+1}" ${i+1===state.selectedWeek?'selected':''}>${i+1}</option>`).join('')}
+          </select>
+          <label style="margin:0; font-size:13px; color:#475569;">Año:</label>
+          <select id="sup-year-sel" style="width:84px; padding:4px 8px;">
+            ${[2025,2026,2027].map(y=>`<option value="${y}" ${y===state.selectedYear?'selected':''}>${y}</option>`).join('')}
+          </select>
+        </div>
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:8px 14px; font-size:13px; color:#1d4ed8; font-weight:500;">
+          📅 ${wk.startFmt} → ${wk.endFmt} &nbsp;|&nbsp; <strong>${weekActs.length}</strong> actividades${openPoolWeekActs.length ? ` &nbsp;|&nbsp; <span style="color:#92400e;">🌐 <strong>${openPoolWeekActs.length}</strong> sin tomar</span>` : ''}
+        </div>
+      </div>
+    </div>
+
+    <!-- A) Cards comparativas -->
+    <div style="font-size:13px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:12px;">A) Resumen Comparativo — Semana ${state.selectedWeek}</div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-bottom:28px;">
+      ${cards.length ? cards.join('') : '<div class="stat-card">No hay ingenieros registrados.</div>'}
+    </div>
+
+    <!-- B) Tabla -->
+    <div style="font-size:13px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:12px;">B) Tabla Comparativa</div>
+    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; margin-bottom:28px; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
+      <div style="overflow-x:auto;">
+      <table>
+        <thead><tr>
+          <th>Ingeniero</th><th>Actividades</th><th>Minutos</th><th>Horas</th>
+          <th>Carga Ponderada</th><th>Tasa Finalización</th><th>T.Prom/Actividad</th>
+        </tr></thead>
+        <tbody>
+          ${stats.map(s => `<tr>
+            <td><span style="font-weight:700; color:#0f172a;">👷 ${escHtml(s.name)}</span></td>
+            <td><span class="badge" style="background:#dbeafe;color:#1d4ed8;font-size:13px;">${s.count}</span></td>
+            <td>${s.totalMins} min</td>
+            <td style="font-weight:600;">${(s.totalMins/60).toFixed(1)} h</td>
+            <td><span style="font-weight:700; color:#7c3aed; font-size:14px;">${s.weighted}</span></td>
+            <td>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <div class="progress-track" style="width:64px;"><div class="progress-fill" style="width:${s.cr}%; background:${s.cr>=80?'#16a34a':s.cr>=50?'#d97706':'#dc2626'};"></div></div>
+                <span style="font-size:13px; font-weight:700; color:#0f172a;">${s.cr}%</span>
+              </div>
+            </td>
+            <td>${formatMinutes(s.avgTime)}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+      </div>
+    </div>
+
+    <!-- C) Mayor carga -->
+    <div style="font-size:13px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:12px;">C) Categorías Destacadas</div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; margin-bottom:28px;">
+      <div class="stat-card" style="border-left:4px solid #7c3aed;">
+        <div style="font-size:12px; color:#475569; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px; font-weight:600;">Mayor tiempo invertido</div>
+        ${topByMins ? `
+        <div style="font-weight:700; font-size:14px; color:#0f172a; margin-bottom:6px; line-height:1.4;">${escHtml(topByMins[0])}</div>
+        <div style="font-size:20px; color:#7c3aed; font-weight:800;">${formatMinutes(topByMins[1])}</div>` : '<p style="color:#64748b; margin:0;">Sin datos</p>'}
+      </div>
+      <div class="stat-card" style="border-left:4px solid #2563eb;">
+        <div style="font-size:12px; color:#475569; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px; font-weight:600;">Mayor volumen de actividades</div>
+        ${topByCount ? `
+        <div style="font-weight:700; font-size:14px; color:#0f172a; margin-bottom:6px; line-height:1.4;">${escHtml(topByCount[0])}</div>
+        <div style="font-size:20px; color:#2563eb; font-weight:800;">${topByCount[1]} actividades</div>` : '<p style="color:#64748b; margin:0;">Sin datos</p>'}
+      </div>
+    </div>
+
+    <!-- D) Bar chart -->
+    <div style="font-size:13px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:12px;">D) Distribución por Categoría — Top 5 (por minutos)</div>
+    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:18px; margin-bottom:28px; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
+      ${catArr.length ? catArr.map((c,i) => {
+        const pct = Math.round(c[1]/maxCatMins*100);
+        const colors = ['#2563eb','#7c3aed','#059669','#d97706','#dc2626'];
+        return `
+        <div style="margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px;">
+            <span style="font-weight:600; color:#0f172a; max-width:70%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(c[0])}</span>
+            <span style="color:#475569; font-weight:600; flex-shrink:0; margin-left:8px;">${formatMinutes(c[1])}</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${pct}%; background:${colors[i]};">${pct > 15 ? pct+'%' : ''}</div>
+          </div>
+        </div>`;
+      }).join('') : '<p style="color:#64748b; text-align:center; padding:20px 0; margin:0;">Sin actividades en este período</p>'}
+    </div>
+
+    <!-- E) Insights -->
+    <div style="font-size:13px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:12px;">E) Insights y Recomendaciones</div>
+    <div style="margin-bottom:28px;">
+      ${insights.map(ins => `<div class="insight-card ${ins.type||''}">${ins.icon} ${escHtml(ins.text)}</div>`).join('')}
+    </div>
+
+    <!-- F) Detalle -->
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+      <div style="font-size:13px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.6px;">F) Detalle de Actividades — Semana ${state.selectedWeek}/${state.selectedYear}</div>
+      <button onclick="openSupervisorActivityModal(null)" class="btn btn-primary btn-xs">➕ Asignar en esta semana</button>
+    </div>
+    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
+      <div style="overflow-x:auto;">
+      <table>
+        <thead><tr>
+          <th>Fecha</th><th>Ingeniero</th><th>Origen</th><th>Categoría</th><th>Unidad</th>
+          <th>Tiempo</th><th>Peso</th><th>Carga</th><th>Estado</th><th>Ev.</th><th>Acción</th>
+        </tr></thead>
+        <tbody>
+          ${weekActs.length ? weekActs.sort((a,b)=>a.date.localeCompare(b.date)).map(a => {
+            const c   = getCategories().find(c=>c.id===a.categoryId);
+            const w   = c ? c.weight : 1.0;
+            const load= Math.round((a.timeMinutes||0)*w);
+            const pool = isPoolActivity(a);
+            return `<tr>
+              <td style="white-space:nowrap; font-size:12px;">${fmtDate(a.date)}</td>
+              <td style="font-weight:600; white-space:nowrap;">${pool ? '<span class="badge" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;">🌐 Sin asignar (Equipo)</span>' : `👷 ${escHtml(a.engineerName)}`}</td>
+              <td style="white-space:nowrap;">${originBadgeHtml(a)}</td>
+              <td style="font-size:12px; max-width:170px;">${escHtml(a.categoryName)}</td>
+              <td style="font-size:12px; color:#475569;">${escHtml(a.unit||'—')}</td>
+              <td style="white-space:nowrap;">${formatMinutes(a.timeMinutes)}</td>
+              <td><span style="color:#7c3aed; font-weight:700;">×${w}</span></td>
+              <td style="font-weight:700;">${load}</td>
+              <td><span style="color:${statusColor(a.status, true)}; font-weight:700; font-size:12px; white-space:nowrap;">${statusLabel(a.status)}</span></td>
+              <td style="font-size:12px;">${a.evidence&&a.evidence.length?`📎${a.evidence.length}`:'-'}</td>
+              <td><button class="btn btn-ghost btn-xs" onclick="openSupervisorActivityModal('${a.id}')" title="Editar o reasignar">✏️</button></td>
+            </tr>`;
+          }).join('') : `<tr><td colspan="11" style="text-align:center; padding:28px; color:#64748b;">Sin actividades para esta semana</td></tr>`}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>`;
+}
+
+function generateInsights(weekActs, stats, urgentActs, pendingActs, avgWgtd, maxWeighted) {
+  const insights = [];
+  const withWork = stats.filter(s => s.count > 0);
+
+  if (withWork.length > 1) {
+    const maxS = withWork.reduce((a,b) => a.weighted>b.weighted?a:b);
+    const minS = withWork.reduce((a,b) => a.weighted<b.weighted?a:b);
+    if (minS.weighted > 0) {
+      const diff = Math.round((maxS.weighted - minS.weighted)/minS.weighted*100);
+      if (diff > 40) {
+        insights.push({ type:'danger', icon:'⚠️', text:`Desequilibrio de carga detectado: ${maxS.name} tiene ${diff}% más carga ponderada que ${minS.name} (${maxS.weighted} vs ${minS.weighted} pts). Se recomienda redistribuir actividades para equilibrar el esfuerzo.` });
+      } else if (diff > 20) {
+        insights.push({ type:'warn', icon:'📊', text:`Leve diferencia de carga: ${maxS.name} (${maxS.weighted} pts) supera a ${minS.name} (${minS.weighted} pts) en ${diff}%. Monitorear la tendencia en las próximas semanas.` });
+      } else {
+        insights.push({ type:'success', icon:'✅', text:`Distribución de carga equilibrada. La variación entre ingenieros es menor al 20%, lo que indica una asignación eficiente del equipo.` });
+      }
+    } else {
+      insights.push({ type:'', icon:'📊', text:`${maxS.name} es el único con carga registrada esta semana (${maxS.weighted} pts ponderados). Verificar que los demás ingenieros hayan registrado sus actividades.` });
+    }
+  }
+
+  if (urgentActs.length > 0) {
+    const names = [...new Set(urgentActs.map(a=>a.engineerName))].join(', ');
+    insights.push({ type:'danger', icon:'🚨', text:`${urgentActs.length} actividad(es) marcada(s) como PRIORITARIA/URGENTE en espera — asignadas a: ${names}. Verificar resolución inmediata; si llevan más de 24h sin atención, escalar a coordinación.` });
+  } else {
+    insights.push({ type:'success', icon:'✅', text:`No hay actividades urgentes pendientes en esta semana. El equipo opera dentro de los parámetros normales de prioridad.` });
+  }
+
+  const catMap = {};
+  weekActs.forEach(a => { catMap[a.categoryName]=(catMap[a.categoryName]||0)+(a.timeMinutes||0); });
+  const topCat = Object.entries(catMap).sort((a,b)=>b[1]-a[1])[0];
+  if (topCat) {
+    const pct = weekActs.reduce((s,a)=>s+(a.timeMinutes||0),0);
+    const catPct = pct ? Math.round(topCat[1]/pct*100) : 0;
+    insights.push({ type:'', icon:'📌', text:`La categoría "${topCat[0]}" concentra el mayor tiempo invertido: ${formatMinutes(topCat[1])} (${catPct}% del total). Evaluar si este nivel de dedicación es el esperado o si puede optimizarse con procedimientos más eficientes.` });
+  }
+
+  if (pendingActs.length > 3) {
+    insights.push({ type:'warn', icon:'⏳', text:`Acumulación de ${pendingActs.length} actividades en estado PENDIENTE. Una acumulación elevada puede afectar los KPIs de la semana siguiente. Reasignar o escalar las de mayor antigüedad antes del corte.` });
+  } else if (pendingActs.length > 0) {
+    insights.push({ type:'', icon:'⏳', text:`Hay ${pendingActs.length} actividad(es) en estado Pendiente. Supervisar su transición a 'En Proceso' para mantener el flujo operativo.` });
+  }
+
+  const totalActs = weekActs.length;
+  const doneActs  = weekActs.filter(a=>a.status==='completed').length;
+  const cr = totalActs ? Math.round(doneActs/totalActs*100) : 0;
+  if (cr >= 80) {
+    insights.push({ type:'success', icon:'🏆', text:`Excelente tasa de finalización del equipo: ${cr}% (${doneActs}/${totalActs} actividades concluidas). El equipo opera con alta eficiencia esta semana.` });
+  } else if (cr >= 50) {
+    insights.push({ type:'warn', icon:'📈', text:`Tasa de finalización del ${cr}% (${doneActs}/${totalActs}). Hay margen de mejora. Revisar actividades en proceso para acelerar su cierre antes del corte semanal (viernes 17:00 h).` });
+  } else if (totalActs > 0) {
+    insights.push({ type:'danger', icon:'📉', text:`Tasa de finalización baja: ${cr}% (${doneActs}/${totalActs} actividades). Revisar con cada ingeniero los bloqueos que impiden cerrar actividades y tomar acción correctiva de inmediato.` });
+  }
+
+  const withBoth = weekActs.filter(a=>a.timeMinutes>0 && a.estimatedMinutes>0);
+  if (withBoth.length > 0) {
+    const over = withBoth.filter(a=>(a.timeMinutes/a.estimatedMinutes)>1.3);
+    if (over.length > 0) {
+      insights.push({ type:'warn', icon:'⏱️', text:`${over.length} actividad(es) superaron el tiempo estimado en más del 30%. Revisar si las estimaciones iniciales son adecuadas o si se requieren recursos adicionales para las categorías involucradas.` });
+    } else {
+      insights.push({ type:'success', icon:'⏱️', text:`Las actividades con tiempo registrado están dentro del rango estimado (ninguna supera +30% del estimado). Buena precisión en la planificación del equipo.` });
+    }
+  }
+
+  const openPoolCount = weekActs.filter(a => isPoolActivity(a)).length;
+  if (openPoolCount > 0) {
+    insights.push({ type:'warn', icon:'🌐', text:`Hay ${openPoolCount} actividad(es) abierta(s) en la bandeja compartida "Asignada" sin ser tomadas todavía por un ingeniero. Dar seguimiento si requieren atención pronta.` });
+  }
+
+  return insights;
+}
+
+function attachReportEvents() {
+  const ws = document.getElementById('sup-week-sel');
+  const ys = document.getElementById('sup-year-sel');
+  if (ws) ws.addEventListener('change', e => { state.selectedWeek = parseInt(e.target.value); saveSession(); document.getElementById('tab-content').innerHTML = renderSupervisorTabContent(); attachTabContentEvents(); });
+  if (ys) ys.addEventListener('change', e => { state.selectedYear = parseInt(e.target.value); saveSession(); document.getElementById('tab-content').innerHTML = renderSupervisorTabContent(); attachTabContentEvents(); });
+}
+
+// =====================================================================
+// TAB 2 — TODAS LAS ACTIVIDADES + EXPORTAR SÁBANA EXCEL (.XLSX)
+// =====================================================================
+function getFilteredActivities() {
+  let acts = getActivities();
+  if (actFilter.engineer === '__OPEN__') {
+    acts = acts.filter(a => isPoolActivity(a));
+  } else if (actFilter.engineer) {
+    acts = acts.filter(a => a.engineerId === actFilter.engineer && !isPoolActivity(a));
+  }
+  if (actFilter.category) acts = acts.filter(a => a.categoryId === actFilter.category);
+  if (actFilter.status)   acts = acts.filter(a => a.status === actFilter.status);
+  if (actFilter.origin)   acts = acts.filter(a => getActivityOrigin(a) === actFilter.origin);
+  if (actFilter.dateFrom) acts = acts.filter(a => a.date >= actFilter.dateFrom);
+  if (actFilter.dateTo)   acts = acts.filter(a => a.date <= actFilter.dateTo);
+  if (actFilter.search) {
+    const q = actFilter.search.toLowerCase();
+    acts = acts.filter(a =>
+      (a.engineerName||'').toLowerCase().includes(q) ||
+      (a.categoryName||'').toLowerCase().includes(q) ||
+      (a.unit||'').toLowerCase().includes(q) ||
+      (a.description||'').toLowerCase().includes(q) ||
+      originLabel(getActivityOrigin(a)).toLowerCase().includes(q)
+    );
+  }
+  acts.sort((a,b) => b.date.localeCompare(a.date));
+  return acts;
+}
+
+function syncActFilterFromDom() {
+  const fEng = document.getElementById('f-eng');
+  if (!fEng) return;
+  actFilter.engineer = fEng.value;
+  actFilter.category = document.getElementById('f-cat-fil').value;
+  actFilter.status   = document.getElementById('f-stat-fil').value;
+  const fOrig = document.getElementById('f-origin-fil');
+  actFilter.origin   = fOrig ? fOrig.value : '';
+  actFilter.dateFrom = document.getElementById('f-from').value;
+  actFilter.dateTo   = document.getElementById('f-to').value;
+  actFilter.search   = (document.getElementById('f-search').value || '').trim();
+}
+
+function renderAllActivitiesTab() {
+  const cats      = getCategories();
+  const engineers = getUsers().filter(u => u.role === 'engineer');
+  const statuses  = ['urgent','assigned','pending','in_progress','completed'];
+  const acts      = getFilteredActivities();
+
+  return `
+  <div class="fade-in">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+      <div>
+        <h2 style="font-size:17px; font-weight:700; margin:0 0 2px; color:#0f172a;">📋 Todas las Actividades</h2>
+        <p style="font-size:12px; color:#475569; margin:0;">Consulta global, asignación, exportación a Excel y seguimiento por ingeniero</p>
+      </div>
+      <button onclick="openSupervisorActivityModal(null)" class="btn btn-primary btn-sm">➕ Asignar Nueva Actividad</button>
+    </div>
+
+    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; margin-bottom:16px; box-shadow:0 1px 3px rgba(15,23,42,0.04);">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:10px;">
+        <div>
+          <label>Ingeniero</label>
+          <select id="f-eng" style="margin-top:4px;">
+            <option value="">Todos</option>
+            <option value="__OPEN__" ${actFilter.engineer==='__OPEN__'?'selected':''}>🌐 Sin asignar (Equipo)</option>
+            ${engineers.map(e=>`<option value="${e.id}" ${actFilter.engineer===e.id?'selected':''}>${escHtml(e.name)}${e.isActive===false?' (Inactivo)':''}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label>Categoría</label>
+          <select id="f-cat-fil" style="margin-top:4px;">
+            <option value="">Todas</option>
+            ${cats.map(c=>`<option value="${c.id}" ${actFilter.category===c.id?'selected':''}>${escHtml(c.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label>Estado</label>
+          <select id="f-stat-fil" style="margin-top:4px;">
+            <option value="">Todos</option>
+            ${statuses.map(s=>`<option value="${s}" ${actFilter.status===s?'selected':''}>${statusLabel(s)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label>Origen</label>
+          <select id="f-origin-fil" style="margin-top:4px;">
+            <option value="">Todos</option>
+            <option value="proactive" ${actFilter.origin==='proactive'?'selected':''}>⚡ Proactivo</option>
+            <option value="supervisor" ${actFilter.origin==='supervisor'?'selected':''}>📌 Asignada por supervisor</option>
+          </select>
+        </div>
+        <div>
+          <label>Desde</label>
+          <input type="date" id="f-from" value="${actFilter.dateFrom}" style="margin-top:4px;">
+        </div>
+        <div>
+          <label>Hasta</label>
+          <input type="date" id="f-to" value="${actFilter.dateTo}" style="margin-top:4px;">
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <input type="text" id="f-search" placeholder="🔍 Buscar por ingeniero, categoría, unidad, descripción..." value="${escHtml(actFilter.search)}" style="flex:1; min-width:200px;">
+        <button id="btn-filter" class="btn btn-primary btn-sm">Filtrar</button>
+        <button id="btn-clear-filter" class="btn btn-ghost btn-sm">✕ Limpiar</button>
+        <button id="btn-export-excel" class="btn btn-sm" style="background:#16a34a; color:#ffffff;" title="Descargar sábana filtrada en formato Excel (.xlsx)">📥 Exportar Excel</button>
+      </div>
+    </div>
+
+    <div style="font-size:13px; color:#475569; margin-bottom:10px;">
+      <strong style="color:#0f172a;">${acts.length}</strong> actividad(es) encontrada(s)
+    </div>
+    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
+      <div style="overflow-x:auto;">
+      <table>
+        <thead><tr>
+          <th>Fecha</th><th>Semana</th><th>Ingeniero</th><th>Origen</th><th>Categoría</th>
+          <th>Unidad</th><th>Descripción</th><th>Tiempo</th><th>Estado</th><th>📎</th><th>Acciones</th>
+        </tr></thead>
+        <tbody>
+          ${acts.length ? acts.map(a=>`<tr>
+            <td style="white-space:nowrap; font-size:12px;">${fmtDate(a.date)}</td>
+            <td><span class="badge" style="background:#dbeafe;color:#1d4ed8;">S${a.weekNumber}</span></td>
+            <td style="font-weight:600; white-space:nowrap;">${isPoolActivity(a) ? '<span class="badge" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;">🌐 Sin asignar (Equipo)</span>' : `👷 ${escHtml(a.engineerName)}`}</td>
+            <td style="white-space:nowrap;">${originBadgeHtml(a)}</td>
+            <td style="font-size:12px; max-width:150px;">${escHtml(a.categoryName)}</td>
+            <td style="font-size:12px; color:#475569; max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(a.unit||'—')}</td>
+            <td style="font-size:12px; color:#475569; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(a.description||'—')}</td>
+            <td style="white-space:nowrap;">${formatMinutes(a.timeMinutes)}</td>
+            <td><span style="color:${statusColor(a.status, true)};font-weight:700;font-size:12px;white-space:nowrap;">${statusLabel(a.status)}</span></td>
+            <td style="font-size:12px;">${a.evidence&&a.evidence.length?`📎${a.evidence.length}`:'-'}</td>
+            <td style="white-space:nowrap;">
+              <button class="btn btn-ghost btn-xs" onclick="openSupervisorActivityModal('${a.id}')">✏️ Editar</button>
+              <button class="btn btn-xs" style="background:#fee2e2;color:#b91c1c;margin-left:4px;" onclick="deleteSupervisorActivity('${a.id}')">🗑</button>
+            </td>
+          </tr>`).join('') : `<tr><td colspan="11" style="text-align:center;padding:28px;color:#64748b;">Sin resultados para los filtros aplicados</td></tr>`}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>`;
+}
+
+function attachActivitiesEvents() {
+  const btn = document.getElementById('btn-filter');
+  const clr = document.getElementById('btn-clear-filter');
+  const exp = document.getElementById('btn-export-excel');
+  const apply = () => {
+    syncActFilterFromDom();
+    document.getElementById('tab-content').innerHTML = renderSupervisorTabContent();
+    attachTabContentEvents();
+  };
+  if (btn) btn.addEventListener('click', apply);
+  if (clr) clr.addEventListener('click', () => {
+    actFilter = { engineer:'', category:'', status:'', origin:'', dateFrom:'', dateTo:'', search:'' };
+    document.getElementById('tab-content').innerHTML = renderSupervisorTabContent();
+    attachTabContentEvents();
+  });
+  if (exp) exp.addEventListener('click', exportActivitiesToExcel);
+  const srch = document.getElementById('f-search');
+  if (srch) srch.addEventListener('keydown', e => { if(e.key==='Enter') apply(); });
+}
+
+// ── GENERADOR NATIVO DE EXCEL (.XLSX) UTF-8 CON ESTILOS Y 2 HOJAS ──
+function xmlEsc(str) {
+  return String(str == null ? '' : str)
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function excelColName(idx) {
+  let s = '';
+  let n = idx + 1;
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    s = String.fromCharCode(65 + rem) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+function buildSheetXml(rows, colWidths, totalRowIndex = -1) {
+  const colsXml = colWidths.map((w, i) =>
+    `<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`
+  ).join('');
+
+  const rowsXml = rows.map((row, rIdx) => {
+    const isHeader = rIdx === 0;
+    const isTotal  = rIdx === totalRowIndex;
+    const ht = isHeader ? ' ht="26" customHeight="1"' : ' ht="20" customHeight="1"';
+    const cellsXml = row.map((val, cIdx) => {
+      const ref = excelColName(cIdx) + (rIdx + 1);
+      const isNum = typeof val === 'number' && isFinite(val);
+      const style = isHeader ? 1 : isTotal ? (isNum ? 4 : 3) : (isNum ? 2 : 0);
+      if (isNum) {
+        return `<c r="${ref}" s="${style}" t="n"><v>${val}</v></c>`;
+      }
+      return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(val)}</t></is></c>`;
+    }).join('');
+    return `<row r="${rIdx + 1}"${ht}>${cellsXml}</row>`;
+  }).join('');
+
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+    `<cols>${colsXml}</cols>` +
+    `<sheetData>${rowsXml}</sheetData>` +
+    `</worksheet>`;
+}
+
+const CRC32_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32Bytes(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) {
+    c = CRC32_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  }
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function createZipStore(files) {
+  const enc = new TextEncoder();
+  const localParts = [];
+  const cdParts = [];
+  let offset = 0;
+
+  files.forEach(f => {
+    const nameBytes = enc.encode(f.name);
+    const dataBytes = enc.encode(f.content);
+    const crc = crc32Bytes(dataBytes);
+    const size = dataBytes.length;
+
+    const lfh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lfh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true); // UTF-8
+    lv.setUint16(8, 0, true);      // STORE
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0x5421, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, size, true);
+    lv.setUint32(22, size, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    lfh.set(nameBytes, 30);
+
+    localParts.push(lfh, dataBytes);
+
+    const cdh = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cdh.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0x5421, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, size, true);
+    cv.setUint32(24, size, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    cdh.set(nameBytes, 46);
+
+    cdParts.push(cdh);
+    offset += lfh.length + dataBytes.length;
+  });
+
+  let cdSize = 0;
+  cdParts.forEach(p => { cdSize += p.length; });
+
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  const totalLen = offset + cdSize + eocd.length;
+  const out = new Uint8Array(totalLen);
+  let pos = 0;
+  localParts.forEach(p => { out.set(p, pos); pos += p.length; });
+  cdParts.forEach(p => { out.set(p, pos); pos += p.length; });
+  out.set(eocd, pos);
+  return out;
+}
+
+function buildXlsxBytes(sheets) {
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+    `<fonts count="3">` +
+      `<font><sz val="11"/><color rgb="FF0F172A"/><name val="Calibri"/></font>` +
+      `<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>` +
+      `<font><b/><sz val="11"/><color rgb="FF1E3A8A"/><name val="Calibri"/></font>` +
+    `</fonts>` +
+    `<fills count="4">` +
+      `<fill><patternFill patternType="none"/></fill>` +
+      `<fill><patternFill patternType="gray125"/></fill>` +
+      `<fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/></patternFill></fill>` +
+      `<fill><patternFill patternType="solid"><fgColor rgb="FFEFF6FF"/></patternFill></fill>` +
+    `</fills>` +
+    `<borders count="3">` +
+      `<border><left/><right/><top/><bottom/><diagonal/></border>` +
+      `<border><left style="thin"><color rgb="FFE2E8F0"/></left><right style="thin"><color rgb="FFE2E8F0"/></right><top style="thin"><color rgb="FFE2E8F0"/></top><bottom style="thin"><color rgb="FFE2E8F0"/></bottom></border>` +
+      `<border><left style="thin"><color rgb="FFBFDBFE"/></left><right style="thin"><color rgb="FFBFDBFE"/></right><top style="medium"><color rgb="FF2563EB"/></top><bottom style="medium"><color rgb="FF2563EB"/></bottom></border>` +
+    `</borders>` +
+    `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
+    `<cellXfs count="5">` +
+      `<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>` +
+      `<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>` +
+      `<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>` +
+      `<xf numFmtId="0" fontId="2" fillId="3" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>` +
+      `<xf numFmtId="0" fontId="2" fillId="3" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>` +
+    `</cellXfs>` +
+    `</styleSheet>`;
+
+  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+      `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+      `<Default Extension="xml" ContentType="application/xml"/>` +
+      `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
+      `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>` +
+      sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') +
+    `</Types>`;
+
+  const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+      `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>` +
+    `</Relationships>`;
+
+  const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+      `<sheets>` +
+        sheets.map((s, i) => `<sheet name="${xmlEsc(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('') +
+      `</sheets>` +
+    `</workbook>`;
+
+  const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+      sheets.map((_, i) => `<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('') +
+      `<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+    `</Relationships>`;
+
+  const zipFiles = [
+    { name: '[Content_Types].xml', content: contentTypes },
+    { name: '_rels/.rels', content: rootRels },
+    { name: 'xl/workbook.xml', content: workbookXml },
+    { name: 'xl/_rels/workbook.xml.rels', content: wbRels },
+    { name: 'xl/styles.xml', content: stylesXml },
+    ...sheets.map((s, i) => ({
+      name: `xl/worksheets/sheet${i+1}.xml`,
+      content: buildSheetXml(s.rows, s.colWidths, s.totalRowIndex ?? -1)
+    }))
+  ];
+
+  return createZipStore(zipFiles);
+}
+
+function buildExportSheetsData(acts) {
+  const cats = getCategories();
+
+  // Hoja 1: Sábana Consolidada
+  const h1 = [
+    'Fecha',
+    'Semana',
+    'Ingeniero',
+    'Origen',
+    'Categoría de Actividad',
+    'Unidad / Ticket / Lugar / Validador',
+    'Descripción / Detalle',
+    'Comentarios',
+    'Estado',
+    'Tiempo Invertido (Minutos)',
+    'Factor Peso',
+    'Carga Ponderada',
+    'Evidencia'
+  ];
+
+  const rows1 = [h1];
+  acts.forEach(a => {
+    const cat = cats.find(c => c.id === a.categoryId);
+    const weight = cat ? Number(cat.weight) : 1.0;
+    const mins = Number(a.timeMinutes || 0);
+    const load = Math.round(mins * weight * 100) / 100;
+    const evList = Array.isArray(a.evidence) ? a.evidence : [];
+    const evText = evList.length
+      ? `Sí (${evList.length}): ${evList.map(ev => ev.url || ev.name || 'Adjunto').join(', ')}`
+      : 'Sin evidencia';
+    const engDisplay = isPoolActivity(a) ? 'Sin asignar (Equipo)' : (a.engineerName || '');
+    const origDisplay = originLabel(getActivityOrigin(a));
+
+    rows1.push([
+      a.date || '',
+      `S${a.weekNumber || ''}/${a.year || ''}`,
+      engDisplay,
+      origDisplay,
+      a.categoryName || '',
+      a.unit || '',
+      a.description || '',
+      a.comments || '',
+      statusLabel(a.status),
+      mins,
+      weight,
+      load,
+      evText
+    ]);
+  });
+
+  const colWidths1 = h1.map((hdr, cIdx) => {
+    let maxLen = hdr.length;
+    rows1.forEach(r => {
+      const len = String(r[cIdx] == null ? '' : r[cIdx]).length;
+      if (len > maxLen) maxLen = len;
+    });
+    return Math.min(Math.max(maxLen + 4, 12), 46);
+  });
+
+  // Hoja 2: Resumen por Ingeniero (incluye desglose Proactivas vs Asignadas por Supervisor)
+  const h2 = [
+    'Ingeniero',
+    'Total Actividades',
+    'Proactivas',
+    'Asignadas por Supervisor',
+    'Finalizadas',
+    'Tasa Finalización (%)',
+    'Minutos Totales',
+    'Horas Totales',
+    'Carga Ponderada Total',
+    'Promedio Min / Actividad'
+  ];
+
+  const engMap = new Map();
+  if (!actFilter.engineer) {
+    getUsers().filter(u => u.role === 'engineer' && u.isActive !== false).forEach(u => {
+      engMap.set(u.id, { name: u.name, acts: [] });
+    });
+  }
+  acts.forEach(a => {
+    const key = isPoolActivity(a) ? '__OPEN__' : a.engineerId;
+    const label = isPoolActivity(a) ? 'Sin asignar (Equipo)' : (a.engineerName || a.engineerId);
+    if (!engMap.has(key)) {
+      engMap.set(key, { name: label, acts: [] });
+    }
+    engMap.get(key).acts.push(a);
+  });
+
+  const rows2 = [h2];
+  let sumCount = 0, sumPro = 0, sumSup = 0, sumDone = 0, sumMins = 0, sumWeighted = 0;
+
+  engMap.forEach(entry => {
+    const list = entry.acts;
+    const cnt = list.length;
+    const proCnt = list.filter(x => getActivityOrigin(x) === 'proactive').length;
+    const supCnt = list.filter(x => getActivityOrigin(x) === 'supervisor').length;
+    const done = list.filter(x => x.status === 'completed').length;
+    const rate = cnt ? Math.round((done / cnt) * 100) : 0;
+    const mins = list.reduce((s, x) => s + Number(x.timeMinutes || 0), 0);
+    const hrs = Math.round((mins / 60) * 100) / 100;
+    const wgtd = Math.round(getWeightedScore(list) * 100) / 100;
+    const avg = cnt ? Math.round(mins / cnt) : 0;
+
+    sumCount += cnt;
+    sumPro += proCnt;
+    sumSup += supCnt;
+    sumDone += done;
+    sumMins += mins;
+    sumWeighted += wgtd;
+
+    rows2.push([entry.name, cnt, proCnt, supCnt, done, rate, mins, hrs, wgtd, avg]);
+  });
+
+  const totalRate = sumCount ? Math.round((sumDone / sumCount) * 100) : 0;
+  const totalHrs  = Math.round((sumMins / 60) * 100) / 100;
+  const totalAvg  = sumCount ? Math.round(sumMins / sumCount) : 0;
+  const totalRowIndex = rows2.length;
+  rows2.push(['TOTAL EQUIPO', sumCount, sumPro, sumSup, sumDone, totalRate, sumMins, totalHrs, Math.round(sumWeighted * 100) / 100, totalAvg]);
+
+  const colWidths2 = h2.map((hdr, cIdx) => {
+    let maxLen = hdr.length;
+    rows2.forEach(r => {
+      const len = String(r[cIdx] == null ? '' : r[cIdx]).length;
+      if (len > maxLen) maxLen = len;
+    });
+    return Math.min(Math.max(maxLen + 4, 15), 32);
+  });
+
+  return [
+    { name: 'Sábana Consolidada', rows: rows1, colWidths: colWidths1, totalRowIndex: -1 },
+    { name: 'Resumen por Ingeniero', rows: rows2, colWidths: colWidths2, totalRowIndex }
+  ];
+}
+
+function getExportFilename() {
+  if (actFilter.dateFrom && actFilter.dateTo) {
+    return `Sabana_Actividades_${actFilter.dateFrom}_a_${actFilter.dateTo}.xlsx`;
+  }
+  if (actFilter.dateFrom) {
+    return `Sabana_Actividades_desde_${actFilter.dateFrom}.xlsx`;
+  }
+  if (actFilter.dateTo) {
+    return `Sabana_Actividades_hasta_${actFilter.dateTo}.xlsx`;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  return `Sabana_Actividades_${today}.xlsx`;
+}
+
+function exportActivitiesToExcel() {
+  syncActFilterFromDom();
+  const acts = getFilteredActivities();
+  if (!acts.length) {
+    showToast('No hay actividades en el filtro actual para exportar');
+    return;
+  }
+  const sheets = buildExportSheetsData(acts);
+  const bytes = buildXlsxBytes(sheets);
+  const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const filename = getExportFilename();
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 500);
+  showToast(`✓ Excel descargado (${acts.length} actividades)`);
+}
+
+// =====================================================================
+// SUPERVISOR ACTIVITY ASSIGNMENT / EDIT MODAL
+// =====================================================================
+function openSupervisorActivityModal(actId) {
+  tempEvidence = [];
+  const cats = getCategories();
+  const engineers = getUsers().filter(u => u.role === 'engineer');
+  let act = null;
+  if (actId) {
+    act = getActivities().find(a => a.id === actId);
+    if (!act) return;
+    tempEvidence = act.evidence ? [...act.evidence] : [];
+  }
+
+  const activeEngineers = engineers.filter(u => u.isActive !== false || (act && act.engineerId === u.id));
+  const today = new Date().toISOString().slice(0,10);
+  const dateVal = act ? act.date : today;
+  const wk = getWeekNumber(dateVal);
+
+  const statusOpts = [
+    {v:'assigned',    label:'📋 Asignada'},
+    {v:'urgent',      label:'🚨 Prioritaria / Urgente'},
+    {v:'pending',     label:'⏳ Pendiente'},
+    {v:'in_progress', label:'🔄 En Proceso'},
+    {v:'completed',   label:'✅ Finalizada'},
+  ];
+
+  const isActPool = act ? isPoolActivity(act) : false;
+  const engOptsHtml =
+    `<option value="__OPEN__" ${isActPool ? 'selected' : ''}>🌐 Disponible para el equipo (Sin asignar — bandeja compartida)</option>` +
+    activeEngineers.map(e =>
+      `<option value="${e.id}" ${act && !isActPool && act.engineerId===e.id ? 'selected' : ''}>👷 ${escHtml(e.name)}${e.isActive===false?' (Inactivo)':''}</option>`
+    ).join('');
+
+  const catOptsHtml = cats.map(c =>
+    `<option value="${c.id}" ${act && act.categoryId===c.id ? 'selected' : ''}>${escHtml(c.name)} (×${c.weight})</option>`
+  ).join('');
+
+  const statusOptsHtml = statusOpts.map(s =>
+    `<option value="${s.v}" ${act ? (act.status===s.v?'selected':'') : (s.v==='assigned'?'selected':'')}>${s.label}</option>`
+  ).join('');
+
+  const html = `
+  <div class="modal-overlay" id="sup-act-modal-overlay" onclick="if(event.target.id==='sup-act-modal-overlay')closeSupModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2 style="font-size:16px; font-weight:700; margin:0; color:#0f172a;">${act ? '✏️ Editar / Reasignar Actividad' : '📌 Asignar Nueva Actividad'}</h2>
+        <button onclick="closeSupModal()" style="background:none;border:none;color:#64748b;font-size:22px;cursor:pointer;line-height:1;">×</button>
+      </div>
+      <div class="modal-body">
+        ${act ? `<div style="margin-bottom:12px; display:flex; align-items:center; gap:8px;"><span style="font-size:12px; color:#475569; font-weight:600;">Origen:</span>${originBadgeHtml(act)}</div>` : ''}
+        <div style="margin-bottom:12px;">
+          <label>Ingeniero / Bandeja de Asignación *</label>
+          <select id="sup-f-eng" style="margin-top:4px;">
+            ${engOptsHtml}
+          </select>
+          <div id="sup-pool-hint" style="display:${isActPool||!act?'block':'none'}; font-size:12px; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:6px 10px; margin-top:6px;">
+            🌐 Al publicar sin ingeniero específico, aparecerá en <strong>Asignada</strong> para todo el equipo. Cuando el primer ingeniero la tome o mueva de columna, desaparecerá de los demás tableros.
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label>Fecha *</label>
+            <input type="date" id="sup-f-date" value="${dateVal}" style="margin-top:4px;">
+            <div style="font-size:12px; color:#2563eb; font-weight:600; margin-top:4px;" id="sup-week-display">Semana ${wk.week} de ${wk.year}</div>
+          </div>
+          <div>
+            <label>Estado Inicial *</label>
+            <select id="sup-f-status" style="margin-top:4px;">${statusOptsHtml}</select>
+          </div>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label>Categoría (Catálogo Cerrado) *</label>
+          <select id="sup-f-cat" style="margin-top:4px;">
+            <option value="">— Selecciona una categoría —</option>
+            ${catOptsHtml}
+          </select>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label>Unidad / Ticket / Lugar / Validador</label>
+          <input type="text" id="sup-f-unit" value="${escHtml(act?act.unit:'')}" placeholder="Ej: TVM-034, F-2026-102, Línea 3..." style="margin-top:4px;">
+        </div>
+        <div style="margin-bottom:12px;">
+          <label>Descripción de la Actividad</label>
+          <textarea id="sup-f-desc" rows="2" placeholder="Detalle o instrucciones de la actividad asignada..." style="margin-top:4px; resize:vertical;">${escHtml(act?act.description:'')}</textarea>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label>Comentarios / Indicaciones</label>
+          <textarea id="sup-f-comments" rows="2" placeholder="Notas u observaciones para el ingeniero..." style="margin-top:4px; resize:vertical;">${escHtml(act?act.comments:'')}</textarea>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+          <div>
+            <label>Tiempo Invertido (min)</label>
+            <input type="number" id="sup-f-time" value="${act&&act.timeMinutes?act.timeMinutes:0}" min="0" placeholder="0" style="margin-top:4px;">
+          </div>
+          <div>
+            <label>Tiempo Estimado (min)</label>
+            <input type="number" id="sup-f-est" value="${act&&act.estimatedMinutes?act.estimatedMinutes:''}" min="0" placeholder="Ej: 60" style="margin-top:4px;">
+          </div>
+        </div>
+        <div>
+          <label>📎 Evidencias / Respaldo (opcional)</label>
+          <div id="evidence-list" style="margin-top:6px;">${renderEvidenceList()}</div>
+          <div style="display:flex; gap:6px; margin-top:8px; align-items:flex-end;">
+            <div style="flex:1;">
+              <label style="font-size:11px;">Nombre de archivo o URL</label>
+              <input type="text" id="ev-name-input" placeholder="orden_trabajo.pdf o https://..." style="margin-top:2px; font-size:12px;">
+            </div>
+            <button onclick="addEvidenceFile()" class="btn btn-ghost btn-xs" style="white-space:nowrap; flex-shrink:0;">📄 Archivo</button>
+            <button onclick="addEvidenceUrl()" class="btn btn-ghost btn-xs" style="white-space:nowrap; flex-shrink:0;">🔗 URL</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button onclick="closeSupModal()" class="btn btn-ghost">Cancelar</button>
+        <button onclick="saveSupervisorActivity('${actId||''}')" class="btn btn-primary">💾 ${act ? 'Guardar Cambios' : 'Asignar Actividad'}</button>
+      </div>
+    </div>
+  </div>`;
+
+  document.getElementById('sup-modal-container').innerHTML = html;
+  const engSel = document.getElementById('sup-f-eng');
+  const statusSel = document.getElementById('sup-f-status');
+  const poolHint = document.getElementById('sup-pool-hint');
+  const syncPoolHint = () => {
+    if (!engSel || !poolHint) return;
+    const open = engSel.value === '__OPEN__';
+    poolHint.style.display = open ? 'block' : 'none';
+    if (open && statusSel) {
+      statusSel.value = 'assigned';
+      statusSel.disabled = true;
+    } else if (statusSel) {
+      statusSel.disabled = false;
+    }
+  };
+  if (engSel) {
+    engSel.addEventListener('change', syncPoolHint);
+    syncPoolHint();
+  }
+  document.getElementById('sup-f-date').addEventListener('change', e => {
+    if (!e.target.value) return;
+    const wk2 = getWeekNumber(e.target.value);
+    document.getElementById('sup-week-display').textContent = `Semana ${wk2.week} de ${wk2.year}`;
+  });
+}
+
+function saveSupervisorActivity(actId) {
+  const engSelVal = document.getElementById('sup-f-eng').value;
+  const isOpen    = engSelVal === '__OPEN__';
+  const engId     = isOpen ? '' : engSelVal;
+  const dateVal   = document.getElementById('sup-f-date').value;
+  const status    = isOpen ? 'assigned' : document.getElementById('sup-f-status').value;
+  const catId     = document.getElementById('sup-f-cat').value;
+  const unit      = (document.getElementById('sup-f-unit').value || '').trim();
+  const desc      = (document.getElementById('sup-f-desc').value || '').trim();
+  const comments  = (document.getElementById('sup-f-comments').value || '').trim();
+  const time      = parseInt(document.getElementById('sup-f-time').value) || 0;
+  const est       = parseInt(document.getElementById('sup-f-est').value) || 0;
+
+  if (!engSelVal || !dateVal || !catId) {
+    alert('Por favor selecciona Ingeniero/Bandeja, Fecha y Categoría.');
+    return;
+  }
+
+  const eng  = isOpen ? null : getUsers().find(u => u.id === engId);
+  const engName = isOpen ? 'Disponible (Equipo)' : (eng ? eng.name : '');
+  const cat  = getCategories().find(c => c.id === catId);
+  const wk   = getWeekNumber(dateVal);
+  const activities = getActivities();
+
+  if (actId) {
+    const idx = activities.findIndex(a => a.id === actId);
+    if (idx === -1) return;
+    activities[idx] = {
+      ...activities[idx],
+      engineerId: engId,
+      engineerName: engName || activities[idx].engineerName,
+      isOpenPool: isOpen,
+      origin: getActivityOrigin(activities[idx]),
+      categoryId: catId,
+      categoryName: cat ? cat.name : '',
+      status,
+      date: dateVal,
+      weekNumber: wk.week,
+      year: wk.year,
+      unit,
+      description: desc,
+      comments,
+      timeMinutes: time,
+      estimatedMinutes: est,
+      evidence: [...tempEvidence],
+      updatedAt: new Date().toISOString(),
+    };
+    showToast(isOpen ? '✓ Actividad publicada en bandeja compartida (Asignada)' : `✓ Actividad actualizada (${engName})`);
+  } else {
+    activities.push({
+      id: generateId(),
+      engineerId: engId,
+      engineerName: engName,
+      isOpenPool: isOpen,
+      origin: 'supervisor',
+      assignedBy: state.currentUser.name,
+      categoryId: catId,
+      categoryName: cat ? cat.name : '',
+      status,
+      date: dateVal,
+      weekNumber: wk.week,
+      year: wk.year,
+      unit,
+      description: desc,
+      comments,
+      timeMinutes: time,
+      estimatedMinutes: est,
+      evidence: [...tempEvidence],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    if (state.supervisorTab === 'report') {
+      state.selectedWeek = wk.week;
+      state.selectedYear = wk.year;
+    }
+    showToast(isOpen
+      ? `✓ Actividad publicada para el equipo en Asignada (Semana ${wk.week}/${wk.year})`
+      : `✓ Actividad asignada a ${engName} (Semana ${wk.week}/${wk.year})`);
+  }
+
+  saveActivities(activities);
+  tempEvidence = [];
+  closeSupModal();
+  document.getElementById('tab-content').innerHTML = renderSupervisorTabContent();
+  attachTabContentEvents();
+}
+
+function deleteSupervisorActivity(id) {
+  if (!confirm('¿Eliminar esta actividad del sistema? Esta acción no se puede deshacer.')) return;
+  saveActivities(getActivities().filter(a => a.id !== id));
+  document.getElementById('tab-content').innerHTML = renderSupervisorTabContent();
+  attachTabContentEvents();
+  showToast('Actividad eliminada');
+}
+
+function closeSupModal() {
+  tempEvidence = [];
+  const c = document.getElementById('sup-modal-container');
+  if (c) c.innerHTML = '';
+}
+
+// =====================================================================
+// TAB 3 — TABLERO DE AVISOS (CON REGISTRO DE ENTERADOS)
+// =====================================================================
+function renderAnnouncementsTab() {
+  const announcements = getAnnouncements();
+  const activeEngineers = getUsers().filter(u => u.role === 'engineer' && u.isActive !== false);
+
+  return `
+  <div class="fade-in">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:10px;">
+      <div>
+        <h2 style="font-size:17px; font-weight:700; margin:0 0 2px; color:#0f172a;">📢 Tablero de Avisos</h2>
+        <p style="font-size:12px; color:#475569; margin:0;">${announcements.filter(a=>a.isActive).length} activos de ${announcements.length} totales · Seguimiento de lectura por ingeniero</p>
+      </div>
+      <button id="btn-add-ann" class="btn btn-primary btn-sm">➕ Nuevo Aviso</button>
+    </div>
+    <div>
+      ${announcements.length ? announcements.map(a => {
+        const acks = a.acks || {};
+        const ackedEntries = Object.entries(acks);
+        const pendingEngineers = activeEngineers.filter(e => !acks[e.id]);
+        const ackCount = ackedEntries.length;
+        const totalTarget = Math.max(activeEngineers.length, ackCount);
+
+        return `
+      <div class="${typeBadge(a.type)}" style="border-radius:12px; padding:14px 16px; margin-bottom:12px;">
+        <div style="display:flex; align-items:flex-start; gap:12px;">
+          <span style="font-size:22px; flex-shrink:0; margin-top:2px;">${typeIcon(a.type)}</span>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+              <span style="font-weight:700; font-size:14px; color:#0f172a;">${escHtml(a.title)}</span>
+              <span style="font-size:11px; background:#ffffff; border:1px solid #cbd5e1; color:#334155; padding:2px 8px; border-radius:999px; flex-shrink:0; font-weight:600;">${typeLabel(a.type)}</span>
+              <span style="font-size:12px; color:#475569;">Por ${escHtml(a.authorName)} · ${new Date(a.createdAt).toLocaleDateString('es-MX')}</span>
+              <span style="margin-left:auto; font-size:12px; padding:2px 10px; border-radius:999px; font-weight:600; flex-shrink:0; ${a.isActive?'background:#dcfce7;color:#166534;border:1px solid #bbf7d0;':'background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;'}">
+                ${a.isActive?'✓ Activo':'✕ Inactivo'}
+              </span>
+            </div>
+            <p style="font-size:13px; color:#1e293b; margin:0 0 10px; line-height:1.6;">${escHtml(a.content)}</p>
+
+            <!-- Registro de Enterados / Pendientes -->
+            <div style="background:rgba(255,255,255,0.85); border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:10px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+                <span style="font-size:12px; font-weight:700; color:#334155;">📋 Confirmación de lectura ("Enterado"): ${ackCount} / ${totalTarget}</span>
+                ${ackCount > 0 ? `<button class="btn btn-xs" style="background:#f8fafc;border:1px solid #cbd5e1;color:#334155;" onclick="resetAnnouncementAcks('${a.id}')" title="Volver a solicitar Enterado a todos los ingenieros">🔄 Solicitar reconfirmación</button>` : ''}
+              </div>
+              <div style="display:flex; flex-direction:column; gap:5px; font-size:12px;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span style="font-weight:600; color:#166534;">Enterados:</span>
+                  ${ackedEntries.length
+                    ? ackedEntries.map(([uid, info]) => {
+                        const usr = getUsers().find(u => u.id === uid);
+                        const uname = info.name || (usr ? usr.name : uid);
+                        return `<span class="badge" style="background:#dcfce7; color:#166534; border:1px solid #bbf7d0; font-size:11px;">✓ ${escHtml(uname)} · ${fmtDateTime(info.at)}</span>`;
+                      }).join('')
+                    : '<span style="color:#64748b;">Ninguno aún</span>'}
+                </div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span style="font-weight:600; color:#92400e;">Pendientes:</span>
+                  ${pendingEngineers.length
+                    ? pendingEngineers.map(e => `<span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a; font-size:11px;">⏳ ${escHtml(e.name)}</span>`).join('')
+                    : '<span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:11px;">Todos confirmaron</span>'}
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-ghost btn-xs" onclick="editAnnouncement('${a.id}')">✏️ Editar</button>
+              <button class="btn btn-xs" style="background:#dbeafe;color:#1d4ed8;" onclick="toggleAnnouncement('${a.id}')">${a.isActive?'⏸ Desactivar':'▶ Activar'}</button>
+              <button class="btn btn-xs" style="background:#fee2e2;color:#b91c1c;" onclick="deleteAnnouncement('${a.id}')">🗑 Eliminar</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+      }).join('') : `<div style="text-align:center;padding:48px;color:#64748b;"><div style="font-size:36px;margin-bottom:10px;">📭</div><p>No hay avisos registrados</p></div>`}
+    </div>
+  </div>`;
+}
+
+function attachAnnouncementsEvents() {
+  const btn = document.getElementById('btn-add-ann');
+  if (btn) btn.addEventListener('click', () => openAnnouncementForm(null));
+}
+
+function openAnnouncementForm(annId) {
+  const announcements = getAnnouncements();
+  const ann = annId ? announcements.find(a=>a.id===annId) : null;
+  const html = `
+  <div class="modal-overlay" id="ann-form-overlay" onclick="if(event.target.id==='ann-form-overlay')closeSupModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2 style="font-size:16px;font-weight:700;margin:0;color:#0f172a;">${ann?'✏️ Editar Aviso':'➕ Nuevo Aviso'}</h2>
+        <button onclick="closeSupModal()" style="background:none;border:none;color:#64748b;font-size:22px;cursor:pointer;">×</button>
+      </div>
+      <div class="modal-body">
+        <div style="margin-bottom:14px;">
+          <label>Título *</label>
+          <input type="text" id="ann-title" value="${escHtml(ann?ann.title:'')}" placeholder="Título del aviso" style="margin-top:4px;">
+        </div>
+        <div style="margin-bottom:14px;">
+          <label>Tipo *</label>
+          <select id="ann-type" style="margin-top:4px;">
+            ${['maintenance','warning','info','alert'].map(t=>`<option value="${t}" ${ann&&ann.type===t?'selected':''}>${typeIcon(t)} ${typeLabel(t)}</option>`).join('')}
+          </select>
+        </div>
+        <div style="margin-bottom:14px;">
+          <label>Contenido *</label>
+          <textarea id="ann-content" rows="4" placeholder="Escribe el mensaje del aviso..." style="margin-top:4px; resize:vertical;">${escHtml(ann?ann.content:'')}</textarea>
+        </div>
+        ${ann ? `
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 12px; color:#92400e; font-size:13px;">
+          <input type="checkbox" id="ann-reack" style="width:16px; height:16px; margin:0; accent-color:#2563eb;">
+          <span>Solicitar nuevamente confirmación de "Enterado" a todos los ingenieros (reiniciar confirmaciones)</span>
+        </label>` : ''}
+      </div>
+      <div class="modal-footer">
+        <button onclick="closeSupModal()" class="btn btn-ghost">Cancelar</button>
+        <button onclick="saveAnnouncement('${annId||''}')" class="btn btn-primary">💾 ${ann?'Guardar':'Publicar'}</button>
+      </div>
+    </div>
+  </div>`;
+  document.getElementById('sup-modal-container').innerHTML = html;
+  document.getElementById('ann-title').focus();
+}
+
+function saveAnnouncement(annId) {
+  const title   = (document.getElementById('ann-title').value||'').trim();
+  const type    = document.getElementById('ann-type').value;
+  const content = (document.getElementById('ann-content').value||'').trim();
+  if (!title || !content) { alert('Completa título y contenido del aviso.'); return; }
+  const announcements = getAnnouncements();
+  if (annId) {
+    const idx = announcements.findIndex(a=>a.id===annId);
+    if (idx>=0) {
+      const reackEl = document.getElementById('ann-reack');
+      const resetAcks = reackEl && reackEl.checked;
+      announcements[idx] = {
+        ...announcements[idx],
+        title,
+        type,
+        content,
+        acks: resetAcks ? {} : (announcements[idx].acks || {}),
+      };
+    }
+  } else {
+    announcements.unshift({
+      id: generateId(),
+      title,
+      type,
+      content,
+      createdAt: new Date().toISOString(),
+      authorName: state.currentUser.name,
+      isActive: true,
+      acks: {},
+    });
+  }
+  saveAnnouncements(announcements);
+  closeSupModal();
+  document.getElementById('tab-content').innerHTML = renderSupervisorTabContent();
+  attachTabContentEvents();
+  showToast(annId ? '✓ Aviso actualizado' : '✓ Aviso publicado');
+}
+
+function resetAnnouncementAcks(id) {
+  const announcements = getAnnouncements();
+  const idx = announcements.findIndex(a => a.id === id);
+  if (idx === -1) return;
+  announcements[idx] = { ...announcements[idx], acks: {} };
+  saveAnnouncements(announcements);
+  document.getElementById('tab-content').innerHTML = renderSupervisorTabContent();
+  attachTabContentEvents();
+  showToast('✓ Aviso marcado como pendiente de confirmar para todos los ingenieros');
+}
+
+function editAnnouncement(id)   { openAnnouncementForm(id); }
+
+function toggleAnnouncement(id) {
+  const announcements = getAnnouncements();
+  const idx = announcements.findIndex(a=>a.id===id);
+  if (idx>=0) announcements[idx].isActive = !announcements[idx].isActive;
+  saveAnnouncements(announcements);
+  document.getElementById('tab-content').innerHTML = renderSupervisorTabContent();
+  attachTabContentEvents();
+}
+
+function deleteAnnouncement(id) {
+  if (!confirm('¿Eliminar este aviso permanentemente?')) return;
+  saveAnnouncements(getAnnouncements().filter(a=>a.id!==id));
+  document.getElementById('tab-content').innerHTML = renderSupervisorTabContent();
+  attachTabContentEvents();
+}
+
+// =====================================================================
+// TAB 4 — CATÁLOGO
+// =====================================================================
+function renderCatalogTab() {
+  const cats = getCategories();
+  return `
+  <div class="fade-in">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:10px;">
+      <div>
+        <h2 style="font-size:17px; font-weight:700; margin:0 0 2px; color:#0f172a;">📂 Catálogo de Actividades</h2>
+        <p style="font-size:12px; color:#475569; margin:0;">${cats.length} categorías cerradas registradas</p>
+      </div>
+      <button id="btn-add-cat" class="btn btn-primary btn-sm">➕ Nueva Categoría</button>
+    </div>
+    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
+      <div style="overflow-x:auto;">
+      <table>
+        <thead><tr>
+          <th>#</th><th>Nombre de la Categoría</th><th>Factor Peso</th><th>Evidencia Esperada</th><th>Acción</th>
+        </tr></thead>
+        <tbody>
+          ${cats.map((c,i) => `<tr>
+            <td style="color:#64748b; font-size:12px; width:36px;">${i+1}</td>
+            <td style="font-weight:600; color:#0f172a;">${escHtml(c.name)}</td>
+            <td>
+              <span style="background:#ede9fe; color:#6d28d9; border-radius:999px; padding:3px 12px; font-weight:700; font-size:13px;">×${c.weight}</span>
+            </td>
+            <td style="font-size:12px; color:#475569;">${escHtml(c.evidence)}</td>
+            <td><button class="btn btn-ghost btn-xs" onclick="editCategory('${c.id}')">✏️ Editar</button></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>`;
+}
+
+function attachCatalogEvents() {
+  const btn = document.getElementById('btn-add-cat');
+  if (btn) btn.addEventListener('click', () => openCategoryForm(null));
+}
+
+function openCategoryForm(catId) {
+  const cats = getCategories();
+  const cat  = catId ? cats.find(c=>c.id===catId) : null;
+  const html = `
+  <div class="modal-overlay" id="cat-form-overlay" onclick="if(event.target.id==='cat-form-overlay')closeSupModal()">
+    <div class="modal-box" style="max-width:440px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2 style="font-size:16px;font-weight:700;margin:0;color:#0f172a;">${cat?'✏️ Editar Categoría':'➕ Nueva Categoría'}</h2>
+        <button onclick="closeSupModal()" style="background:none;border:none;color:#64748b;font-size:22px;cursor:pointer;">×</button>
+      </div>
+      <div class="modal-body">
+        <div style="margin-bottom:14px;">
+          <label>Nombre de la Categoría *</label>
+          <input type="text" id="cat-name" value="${escHtml(cat?cat.name:'')}" placeholder="Ej: REVISION DASHBOARD" style="margin-top:4px; text-transform:uppercase;">
+        </div>
+        <div style="margin-bottom:14px;">
+          <label>Factor de Peso (0.5 – 5.0) *</label>
+          <input type="number" id="cat-weight" value="${cat?cat.weight:1.0}" min="0.5" max="5.0" step="0.5" style="margin-top:4px;">
+          <div style="font-size:12px; color:#64748b; margin-top:4px;">1.0 = Baja complejidad · 3.0 = Alta complejidad</div>
+        </div>
+        <div style="margin-bottom:14px;">
+          <label>Evidencia Esperada</label>
+          <input type="text" id="cat-evidence" value="${escHtml(cat?cat.evidence:'')}" placeholder="Ej: Captura de pantalla del dashboard" style="margin-top:4px;">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button onclick="closeSupModal()" class="btn btn-ghost">Cancelar</button>
+        <button onclick="saveCategory('${catId||''}')" class="btn btn-primary">💾 ${cat?'Guardar':'Crear'}</button>
+      </div>
+    </div>
+  </div>`;
+  document.getElementById('sup-modal-container').innerHTML = html;
+  document.getElementById('cat-name').focus();
+}
+
+function saveCategory(catId) {
+  const name     = (document.getElementById('cat-name').value||'').trim().toUpperCase();
+  const weight   = parseFloat(document.getElementById('cat-weight').value) || 1.0;
+  const evidence = (document.getElementById('cat-evidence').value||'').trim();
+  if (!name) { alert('Escribe el nombre de la categoría.'); return; }
+  const cats = getCategories();
+  if (catId) {
+    const idx = cats.findIndex(c=>c.id===catId);
+    if (idx>=0) {
+      const oldName = cats[idx].name;
+      cats[idx] = { ...cats[idx], name, weight, evidence };
+      if (oldName !== name) {
+        const acts = getActivities().map(a => a.categoryId === catId ? { ...a, categoryName: name } : a);
+        saveActivities(acts);
+      }
+    }
+  } else {
+    cats.push({ id: 'cat' + String(Date.now()).slice(-6), name, weight, evidence });
+  }
+  saveCategories(cats);
+  closeSupModal();
+  document.getElementById('tab-content').innerHTML = renderSupervisorTabContent();
+  attachTabContentEvents();
+  showToast(catId ? '✓ Categoría actualizada' : '✓ Categoría agregada al catálogo');
+}
+
+function editCategory(id) { openCategoryForm(id); }
+
+// =====================================================================
+// TAB 5 — GESTIÓN DE USUARIOS Y RESTABLECIMIENTO DE CONTRASEÑAS
+// =====================================================================
+function renderUsersTab() {
+  const users = getUsers();
+  const acts  = getActivities();
+  const activeCount = users.filter(u => u.isActive !== false).length;
+  const engCount    = users.filter(u => u.role === 'engineer').length;
+  const supCount    = users.filter(u => u.role === 'supervisor').length;
+
+  return `
+  <div class="fade-in">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:10px;">
+      <div>
+        <h2 style="font-size:17px; font-weight:700; margin:0 0 2px; color:#0f172a;">👥 Gestión de Usuarios y Accesos</h2>
+        <p style="font-size:12px; color:#475569; margin:0;">
+          ${users.length} cuentas registradas · ${activeCount} activas · ${engCount} ingenieros · ${supCount} supervisor(es)
+        </p>
+      </div>
+      <button id="btn-add-user" class="btn btn-primary btn-sm">➕ Nuevo Usuario</button>
+    </div>
+
+    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
+      <div style="overflow-x:auto;">
+      <table>
+        <thead><tr>
+          <th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th><th>Actividades</th><th>Acciones</th>
+        </tr></thead>
+        <tbody>
+          ${users.map(u => {
+            const isActive = u.isActive !== false;
+            const isSelf   = u.id === state.currentUser.id;
+            const userActs = acts.filter(a => a.engineerId === u.id).length;
+            return `<tr>
+              <td>
+                <span style="font-weight:700; color:#0f172a;">${u.role==='supervisor'?'👑':'👷'} ${escHtml(u.name)}</span>
+                ${isSelf ? '<span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; margin-left:6px; font-size:11px;">Sesión actual</span>' : ''}
+              </td>
+              <td>
+                <code style="background:#f1f5f9; border:1px solid #e2e8f0; padding:2px 8px; border-radius:6px; font-size:12px; color:#334155;">${escHtml(u.username)}</code>
+              </td>
+              <td>
+                ${u.role==='supervisor'
+                  ? '<span class="badge" style="background:#ede9fe; color:#6d28d9;">Supervisor</span>'
+                  : '<span class="badge" style="background:#dbeafe; color:#1d4ed8;">Ingeniero</span>'}
+              </td>
+              <td>
+                ${isActive
+                  ? '<span class="badge" style="background:#dcfce7; color:#166534;">✓ Activo</span>'
+                  : '<span class="badge" style="background:#fee2e2; color:#b91c1c;">✕ Inactivo</span>'}
+              </td>
+              <td style="font-size:13px; color:#475569;">${u.role==='engineer' ? userActs : '—'}</td>
+              <td style="white-space:nowrap;">
+                <button class="btn btn-ghost btn-xs" onclick="openResetPasswordModal('${u.id}')">🔑 Contraseña</button>
+                <button class="btn btn-ghost btn-xs" style="margin-left:4px;" onclick="openUserForm('${u.id}')">✏️ Editar</button>
+                ${!isSelf ? `
+                  <button class="btn btn-xs" style="margin-left:4px; ${isActive?'background:#fef3c7;color:#92400e;':'background:#dcfce7;color:#166534;'}" onclick="toggleUserActive('${u.id}')">
+                    ${isActive ? '⏸ Desactivar' : '▶ Activar'}
+                  </button>` : ''}
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>`;
+}
+
+function attachUsersEvents() {
+  const btn = document.getElementById('btn-add-user');
+  if (btn) btn.addEventListener('click', () => openUserForm(null));
+}
+
+function openUserForm(userId) {
+  const users = getUsers();
+  const u = userId ? users.find(x => x.id === userId) : null;
+  const isSelf = u && u.id === state.currentUser.id;
+
+  const html = `
+  <div class="modal-overlay" id="user-form-overlay" onclick="if(event.target.id==='user-form-overlay')closeSupModal()">
+    <div class="modal-box" style="max-width:460px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2 style="font-size:16px;font-weight:700;margin:0;color:#0f172a;">${u ? '✏️ Editar Usuario' : '➕ Nuevo Usuario'}</h2>
+        <button onclick="closeSupModal()" style="background:none;border:none;color:#64748b;font-size:22px;cursor:pointer;">×</button>
+      </div>
+      <div class="modal-body">
+        <div style="margin-bottom:14px;">
+          <label>Nombre completo *</label>
+          <input type="text" id="usr-name" value="${escHtml(u?u.name:'')}" placeholder="Ej: Roberto Hernández" style="margin-top:4px;">
+        </div>
+        <div style="margin-bottom:14px;">
+          <label>Nombre de usuario (acceso) *</label>
+          <input type="text" id="usr-username" value="${escHtml(u?u.username:'')}" placeholder="Ej: roberto (sin espacios)" style="margin-top:4px;">
+        </div>
+        <div style="margin-bottom:14px;">
+          <label>Rol *</label>
+          <select id="usr-role" style="margin-top:4px;" ${isSelf?'disabled':''}>
+            <option value="engineer" ${!u || u.role==='engineer'?'selected':''}>👷 Ingeniero</option>
+            <option value="supervisor" ${u && u.role==='supervisor'?'selected':''}>👑 Supervisor</option>
+          </select>
+          ${isSelf ? '<div style="font-size:12px; color:#64748b; margin-top:4px;">No puedes cambiar el rol de tu propia sesión activa.</div>' : ''}
+        </div>
+        ${!u ? `
+        <div style="margin-bottom:6px;">
+          <label>Contraseña inicial *</label>
+          <div style="display:flex; gap:6px; margin-top:4px;">
+            <input type="text" id="usr-pass" placeholder="Mínimo 8 caracteres" style="flex:1;">
+            <button type="button" onclick="generateTempPassword('usr-pass')" class="btn btn-ghost btn-xs" style="white-space:nowrap;">🎲 Generar</button>
+          </div>
+        </div>` : `
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; font-size:12px; color:#475569;">
+          Para cambiar la contraseña de este usuario, utiliza el botón <strong>🔑 Contraseña</strong> en la tabla.
+        </div>`}
+      </div>
+      <div class="modal-footer">
+        <button onclick="closeSupModal()" class="btn btn-ghost">Cancelar</button>
+        <button onclick="saveUserForm('${userId||''}')" class="btn btn-primary">💾 ${u ? 'Guardar Cambios' : 'Crear Usuario'}</button>
+      </div>
+    </div>
+  </div>`;
+
+  document.getElementById('sup-modal-container').innerHTML = html;
+  document.getElementById('usr-name').focus();
+}
+
+async function saveUserForm(userId) {
+  const name     = (document.getElementById('usr-name').value || '').trim();
+  const username = (document.getElementById('usr-username').value || '').trim().toLowerCase().replace(/\s+/g, '');
+  const role     = document.getElementById('usr-role').value;
+
+  if (!name || !username) {
+    alert('Por favor completa el Nombre y Usuario.');
+    return;
+  }
+
+  const users = getUsers();
+  const duplicate = users.find(x => x.username.toLowerCase() === username && x.id !== userId);
+  if (duplicate) {
+    alert(`El usuario "${username}" ya existe. Elige otro nombre de usuario.`);
+    return;
+  }
+
+  try {
+    if (userId) {
+      const old = users.find(x => x.id === userId);
+      if (!old) return;
+      await callAdminUsers({ action: 'update', app_id: userId, name, username, role });
+      // Sincronizar engineerName si cambió el nombre visible del usuario
+      if (old.name !== name) {
+        const acts = getActivities().map(a => a.engineerId === userId ? { ...a, engineerName: name } : a);
+        saveActivities(acts);
+      }
+      await refreshUsers();
+      if (state.currentUser.id === userId) {
+        state.currentUser = getUsers().find(x => x.id === userId) || state.currentUser;
+      }
+      showToast(`✓ Usuario "${name}" actualizado`);
+    } else {
+      const pass = (document.getElementById('usr-pass').value || '').trim();
+      if (pass.length < 8) {
+        alert('La contraseña inicial debe tener al menos 8 caracteres.');
+        return;
+      }
+      await callAdminUsers({ action: 'create', name, username, role, password: pass });
+      await refreshUsers();
+      showToast(`✓ Usuario "${name}" (${username}) creado`);
+    }
+  } catch (e) {
+    alert('No se pudo guardar el usuario: ' + e.message);
+    return;
+  }
+
+  closeSupModal();
+  if (userId === state.currentUser.id) {
+    render();
+  } else {
+    document.getElementById('tab-content').innerHTML = renderSupervisorTabContent();
+    attachTabContentEvents();
+  }
+}
+
+function openResetPasswordModal(userId) {
+  const u = getUsers().find(x => x.id === userId);
+  if (!u) return;
+
+  const html = `
+  <div class="modal-overlay" id="pwd-form-overlay" onclick="if(event.target.id==='pwd-form-overlay')closeSupModal()">
+    <div class="modal-box" style="max-width:430px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2 style="font-size:16px;font-weight:700;margin:0;color:#0f172a;">🔑 Restablecer Contraseña</h2>
+        <button onclick="closeSupModal()" style="background:none;border:none;color:#64748b;font-size:22px;cursor:pointer;">×</button>
+      </div>
+      <div class="modal-body">
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:13px; color:#1e3a8a;">
+          Usuario: <strong>${escHtml(u.name)}</strong> (<code>${escHtml(u.username)}</code>)
+        </div>
+        <div style="margin-bottom:12px;">
+          <label>Nueva contraseña *</label>
+          <div style="display:flex; gap:6px; margin-top:4px;">
+            <input type="text" id="pwd-new" placeholder="Mínimo 8 caracteres" style="flex:1;">
+            <button type="button" onclick="generateTempPassword('pwd-new','pwd-confirm')" class="btn btn-ghost btn-xs" style="white-space:nowrap;">🎲 Generar</button>
+          </div>
+        </div>
+        <div style="margin-bottom:6px;">
+          <label>Confirmar nueva contraseña *</label>
+          <input type="text" id="pwd-confirm" placeholder="Repite la nueva contraseña" style="margin-top:4px;">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button onclick="closeSupModal()" class="btn btn-ghost">Cancelar</button>
+        <button onclick="saveResetPassword('${u.id}')" class="btn btn-primary">💾 Actualizar Contraseña</button>
+      </div>
+    </div>
+  </div>`;
+
+  document.getElementById('sup-modal-container').innerHTML = html;
+  document.getElementById('pwd-new').focus();
+}
+
+function generateTempPassword(inputId1, inputId2) {
+  const num = Math.floor(1000 + Math.random() * 9000);
+  const pwd = `Mrp${num}!`;
+  const el1 = document.getElementById(inputId1);
+  if (el1) el1.value = pwd;
+  if (inputId2) {
+    const el2 = document.getElementById(inputId2);
+    if (el2) el2.value = pwd;
+  }
+}
+
+async function saveResetPassword(userId) {
+  const p1 = (document.getElementById('pwd-new').value || '').trim();
+  const p2 = (document.getElementById('pwd-confirm').value || '').trim();
+  if (p1.length < 8) {
+    alert('La contraseña debe tener al menos 8 caracteres.');
+    return;
+  }
+  if (p1 !== p2) {
+    alert('Las contraseñas no coinciden.');
+    return;
+  }
+  const u = getUsers().find(x => x.id === userId);
+  if (!u) return;
+  try {
+    await callAdminUsers({ action: 'reset_password', app_id: userId, password: p1 });
+  } catch (e) {
+    alert('No se pudo actualizar la contraseña: ' + e.message);
+    return;
+  }
+  closeSupModal();
+  showToast(`✓ Contraseña actualizada para ${u.name}`);
+}
+
+async function toggleUserActive(userId) {
+  if (userId === state.currentUser.id) return;
+  const u = getUsers().find(x => x.id === userId);
+  if (!u) return;
+  const willBeActive = u.isActive === false;
+  try {
+    await callAdminUsers({ action: 'set_active', app_id: userId, active: willBeActive });
+    await refreshUsers();
+  } catch (e) {
+    alert('No se pudo cambiar el estado de la cuenta: ' + e.message);
+    return;
+  }
+  document.getElementById('tab-content').innerHTML = renderSupervisorTabContent();
+  attachTabContentEvents();
+  showToast(willBeActive ? `✓ Cuenta "${u.name}" activada` : `Cuenta "${u.name}" desactivada`);
+}
+
+// =====================================================================
+// BOOT & CROSS-TAB SYNC LISTENERS
+// =====================================================================
+async function boot() {
+  const app = document.getElementById('app');
+  if (!CONFIG_OK) {
+    app.innerHTML = '<div style="padding:40px;font-family:sans-serif;color:#f1f5f9;">⚠️ Falta la configuración de Supabase (config.js). Revisa las variables de entorno del despliegue.</div>';
+    return;
+  }
+  app.innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-family:sans-serif;">Cargando…</div>';
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) {
+      await loadAll();
+      const me = getUsers().find(x => x.authId === session.user.id);
+      if (me && me.isActive !== false) {
+        restoreSession();
+        if (!state.currentUser || state.currentUser.authId !== me.authId) enterAs(me);
+        subscribeRealtime();
+      } else {
+        await sb.auth.signOut();
+        state.currentUser = null;
+        state.view = 'login';
+      }
+    }
+  } catch (e) {
+    console.error('[MRP] Error al iniciar', e);
+    state.currentUser = null;
+    state.view = 'login';
+  }
+  render();
+}
+
+boot();
+
+// Al volver a la pestaña, recargar por si el realtime se durmió
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !state.currentUser) return;
+  try { await loadAll(); } catch (_) {}
+  syncFromStorage(false);
+});
+
+sb && sb.auth.onAuthStateChange((event) => {
+  if (event === 'SIGNED_OUT' && state.currentUser) {
+    stopRealtime();
+    state.currentUser = null;
+    state.view = 'login';
+    render();
+  }
+});
+</script>
+</body>
+</html>
