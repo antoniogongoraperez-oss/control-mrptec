@@ -4,454 +4,510 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MRP Technology Solutions — Control Operativo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <style>
+  /* =================================================================
+     MRP · Control operativo
+     Lenguaje visual: señalética de transporte. Cada estado es una
+     "línea" con su color; el resto de la interfaz se mantiene neutral.
+     ================================================================= */
   :root {
-    --background: #0f172a;
-    --foreground: #f1f5f9;
-    --card: #1e293b;
-    --sidebar: #0f172a;
-    --border: #334155;
-    --primary: #3b82f6;
-    --primary-foreground: #ffffff;
-    --muted-foreground: #94a3b8;
-    --accent: #1d4ed8;
-    --destructive: #ef4444;
-    --success: #22c55e;
-    --warning: #f59e0b;
-    --info: #38bdf8;
-  }
+    --paper:   #EBEEEF;
+    --paper-2: #F5F7F7;
+    --surface: #FFFFFF;
+    --ink:     #17212B;
+    --ink-2:   #33414E;
+    --muted:   #5B6672;
+    --muted-2: #8A949D;
+    --line:    #D3D9DD;
+    --line-2:  #E4E8EB;
 
-  /* Tema claro unificado para perfiles Supervisor e Ingeniero */
-  body.light-theme {
-    --background: #f1f5f9;
-    --foreground: #0f172a;
-    --card: #ffffff;
-    --sidebar: #ffffff;
-    --border: #e2e8f0;
-    --primary: #2563eb;
-    --primary-foreground: #ffffff;
-    --muted-foreground: #475569;
-    --accent: #1d4ed8;
-    --destructive: #dc2626;
-    --success: #16a34a;
-    --warning: #d97706;
-    --info: #0284c7;
+    --blue: #1F49B6;  --blue-ink: #173a8f;  --blue-tint: #E9EEF9;  --blue-line: #C4D1EE;
+    --red:  #C4282F;  --red-ink:  #8E1C21;  --red-tint:  #FBECEC;  --red-line:  #EFC5C7;
+    --amber:#B56D00;  --amber-ink:#7A4A00;  --amber-tint:#FBF1DF;  --amber-line:#EAD0A2;
+    --teal: #00808A;  --teal-ink: #005A61;  --teal-tint: #E2F2F3;  --teal-line: #B3DCDF;
+    --green:#2B7A3E;  --green-ink:#1E5A2D;  --green-tint:#E6F2E9;  --green-line:#BDDCC5;
+    --bar-muted: #8C98A3;
+
+    /* compatibilidad con estilos existentes */
+    --background: var(--paper);
+    --foreground: var(--ink);
+    --card: var(--surface);
+    --border: var(--line);
+    --primary: var(--blue);
+    --primary-foreground: #fff;
+    --muted-foreground: var(--muted);
+    --destructive: var(--red);
+    --success: var(--green);
+    --warning: var(--amber);
+    --info: var(--blue);
+
+    --font: 'Barlow', 'Segoe UI', system-ui, sans-serif;
+    --font-sign: 'Barlow Semi Condensed', 'Barlow', 'Segoe UI', system-ui, sans-serif;
+    --r-sm: 4px; --r-md: 6px; --r-lg: 10px;
+    --shadow-1: 0 1px 0 rgba(23,33,43,0.04);
+    --shadow-pop: 0 18px 48px rgba(23,33,43,0.22);
   }
 
   * { box-sizing: border-box; }
-
+  html { -webkit-text-size-adjust: 100%; }
   body {
-    background: var(--background);
-    color: var(--foreground);
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.45;
     margin: 0;
     min-height: 100vh;
-    transition: background 0.2s ease, color 0.2s ease;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
   }
+  h1, h2, h3 { font-family: var(--font-sign); letter-spacing: 0; }
+  .modal-header h2, h2 { font-weight: 600 !important; }
+  .hidden { display: none; }
+  @media (min-width: 1024px) { .lg\:inline { display: inline; } }
 
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: var(--background); }
-  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-  ::-webkit-scrollbar-thumb:hover { background: #475569; }
-  body.light-theme::-webkit-scrollbar-thumb { background: #cbd5e1; }
-  body.light-theme::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
-  /* Logos adaptables por contraste */
-  .brand-logo-dark {
-    display: block;
-    object-fit: contain;
-  }
-  .brand-logo-light {
-    display: block;
-    object-fit: contain;
-    filter: brightness(0);
-    opacity: 0.9;
-  }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #C2C9CE; border-radius: 4px; border: 2px solid var(--paper); }
 
-  .kanban-board {
-    display: flex;
-    gap: 14px;
-    overflow-x: auto;
-    padding-bottom: 16px;
-    min-height: calc(100vh - 120px);
-  }
+  .brand-logo-dark  { display: block; object-fit: contain; }
+  .brand-logo-light { display: block; object-fit: contain; filter: brightness(0); opacity: 0.88; }
 
-  .kanban-col {
-    min-width: 248px;
-    width: 248px;
-    flex: 1 0 248px;
-    display: flex;
-    flex-direction: column;
-    border-radius: 12px;
-    overflow: hidden;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    box-shadow: 0 1px 3px rgba(15,23,42,0.06);
-  }
+  /* ── ÍCONOS ─────────────────────────────────────────────────────── */
+  i[class^="i-"]{display:inline-block;width:1.05em;height:1.05em;flex:none;vertical-align:-0.16em;background-color:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat;}
+.i-pencil{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z' /> <path d='m15 5 4 4' /> </svg>")}
+.i-plus{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M5 12h14' /> <path d='M12 5v14' /> </svg>")}
+.i-inbox{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <polyline points='22 12 16 12 14 15 10 15 8 12 2 12' /> <path d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11' /> </svg>")}
+.i-user-round{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <circle cx='12' cy='8' r='5' /> <path d='M20 21a8 8 0 0 0-16 0' /> </svg>")}
+.i-users{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2' /> <path d='M16 3.128a4 4 0 0 1 0 7.744' /> <path d='M22 21v-2a4 4 0 0 0-3-3.87' /> <circle cx='9' cy='7' r='4' /> </svg>")}
+.i-shield-check{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z' /> <path d='m9 12 2 2 4-4' /> </svg>")}
+.i-triangle-alert{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3' /> <path d='M12 9v4' /> <path d='M12 17h.01' /> </svg>")}
+.i-refresh-cw{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8' /> <path d='M21 3v5h-5' /> <path d='M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16' /> <path d='M8 16H3v5' /> </svg>")}
+.i-clipboard-list{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <rect width='8' height='4' x='8' y='2' rx='1' ry='1' /> <path d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2' /> <path d='M12 11h4' /> <path d='M12 16h4' /> <path d='M8 11h.01' /> <path d='M8 16h.01' /> </svg>")}
+.i-hourglass{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M5 22h14' /> <path d='M5 2h14' /> <path d='M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22' /> <path d='M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2' /> </svg>")}
+.i-paperclip{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551' /> </svg>")}
+.i-save{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z' /> <path d='M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7' /> <path d='M7 3v4a1 1 0 0 0 1 1h7' /> </svg>")}
+.i-siren{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M7 18v-6a5 5 0 1 1 10 0v6' /> <path d='M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z' /> <path d='M21 12h1' /> <path d='M18.5 4.5 18 5' /> <path d='M2 12h1' /> <path d='M12 2v1' /> <path d='m4.929 4.929.707.707' /> <path d='M12 12v6' /> </svg>")}
+.i-megaphone{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z' /> <path d='M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14' /> <path d='M8 6v8' /> </svg>")}
+.i-circle-check{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <circle cx='12' cy='12' r='10' /> <path d='m16 9-5.5 5.5L8 12' /> </svg>")}
+.i-pin{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M12 17v5' /> <path d='M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z' /> </svg>")}
+.i-timer{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <line x1='10' x2='14' y1='2' y2='2' /> <line x1='12' x2='15' y1='14' y2='11' /> <circle cx='12' cy='14' r='8' /> </svg>")}
+.i-trash-2{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M10 11v6' /> <path d='M14 11v6' /> <path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6' /> <path d='M3 6h18' /> <path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2' /> </svg>")}
+.i-file{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z' /> <path d='M14 2v5a1 1 0 0 0 1 1h5' /> </svg>")}
+.i-link{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13' /> <path d='m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11' /> <path d='m9 15 6-6' /> </svg>")}
+.i-chart-column{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M3 3v16a2 2 0 0 0 2 2h16' /> <path d='M18 17V9' /> <path d='M13 17V5' /> <path d='M8 17v-3' /> </svg>")}
+.i-key-round{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z' /> <circle cx='16.5' cy='7.5' r='.5' fill='%23000' /> </svg>")}
+.i-zap{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z' /> </svg>")}
+.i-calendar{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M8 2v3' /> <path d='M16 2v3' /> <rect x='3' y='3' width='18' height='18' rx='2' /> <path d='M3 9h18' /> </svg>")}
+.i-layers{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z' /> <path d='M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12' /> <path d='M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17' /> </svg>")}
+.i-pause{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <rect x='14' y='3' width='5' height='18' rx='1' /> <rect x='5' y='3' width='5' height='18' rx='1' /> </svg>")}
+.i-play{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z' /> </svg>")}
+.i-dices{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <rect width='12' height='12' x='2' y='10' rx='2' ry='2' /> <path d='m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6' /> <path d='M6 18h.01' /> <path d='M10 14h.01' /> <path d='M15 6h.01' /> <path d='M18 9h.01' /> </svg>")}
+.i-wrench{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z' /> </svg>")}
+.i-hand{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2' /> <path d='M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2' /> <path d='M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8' /> <path d='M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15' /> </svg>")}
+.i-trophy{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2' /> <path d='M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2' /> <path d='M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3' /> <path d='M4 22h16' /> <path d='M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z' /> <path d='M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3' /> </svg>")}
+.i-trending-up{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M16 7h6v6' /> <path d='m22 7-8.5 8.5-5-5L2 17' /> </svg>")}
+.i-trending-down{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M16 17h6v-6' /> <path d='m22 17-8.5-8.5-5 5L2 7' /> </svg>")}
+.i-search{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='m21 21-4.34-4.34' /> <circle cx='11' cy='11' r='8' /> </svg>")}
+.i-download{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M12 15V3' /> <path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' /> <path d='m7 10 5 5 5-5' /> </svg>")}
+.i-info{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <circle cx='12' cy='12' r='10' /> <path d='M12 16v-4' /> <path d='M12 8h.01' /> </svg>")}
+.i-x{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M18 6 6 18' /> <path d='m6 6 12 12' /> </svg>")}
+.i-check{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M20 6 9 17l-5-5' /> </svg>")}
+.i-log-out{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='m16 17 5-5-5-5' /> <path d='M21 12H9' /> <path d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4' /> </svg>")}
+.i-loader-circle{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M21 12a9 9 0 1 1-6.219-8.56' /> </svg>")}
+.i-hard-hat{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <path d='M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5' /> <path d='M14 6a6 6 0 0 1 6 6v3' /> <path d='M4 15v-3a6 6 0 0 1 6-6' /> <rect x='2' y='15' width='20' height='4' rx='1' /> </svg>")}
+.i-circle-alert{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <circle cx='12' cy='12' r='10' /> <line x1='12' x2='12' y1='8' y2='12' /> <line x1='12' x2='12.01' y1='16' y2='16' /> </svg>")}
+.i-lock{--ic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' > <rect width='18' height='11' x='3' y='11' rx='2' ry='2' /> <path d='M7 11V7a5 5 0 0 1 10 0v4' /> </svg>")}
 
-  .kanban-col-header {
-    padding: 11px 14px;
-    font-weight: 700;
-    font-size: 12px;
-    letter-spacing: 0.5px;
-    color: #ffffff;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .kanban-col-body {
-    flex: 1;
-    padding: 10px;
-    overflow-y: auto;
-    min-height: 180px;
-    transition: background 0.2s, border-color 0.2s;
-  }
-
-  .kanban-col-body.drag-over {
-    background: #e0f2fe !important;
-    outline: 2px dashed #2563eb;
-    outline-offset: -4px;
-  }
-
-  .activity-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 11px 12px;
-    margin-bottom: 10px;
-    cursor: grab;
-    transition: all 0.2s;
-    position: relative;
-    color: #0f172a;
-    box-shadow: 0 1px 2px rgba(15,23,42,0.05);
-  }
-
-  .activity-card:hover {
-    border-color: #93c5fd;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(15,23,42,0.09);
-  }
-
-  .activity-card.dragging { opacity: 0.5; cursor: grabbing; }
-  .activity-card.urgent-card {
-    border-left: 4px solid #dc2626;
-    border-top-color: #fecaca;
-    border-right-color: #fecaca;
-    border-bottom-color: #fecaca;
-    background: #ffffff;
-  }
-
-  .col-urgent   { background: linear-gradient(135deg, #dc2626, #b91c1c); }
-  .col-assigned { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
-  .col-pending  { background: linear-gradient(135deg, #d97706, #b45309); }
-  .col-progress { background: linear-gradient(135deg, #7c3aed, #6d28d9); }
-  .col-done     { background: linear-gradient(135deg, #16a34a, #15803d); }
-
-  .body-urgent   { background: #fef2f2; border-top: 1px solid #fecaca; }
-  .body-assigned { background: #eff6ff; border-top: 1px solid #bfdbfe; }
-  .body-pending  { background: #fffbeb; border-top: 1px solid #fde68a; }
-  .body-progress { background: #f5f3ff; border-top: 1px solid #ddd6fe; }
-  .body-done     { background: #f0fdf4; border-top: 1px solid #bbf7d0; }
-
-  .modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.75);
-    backdrop-filter: blur(4px);
-    z-index: 1000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-  }
-
-  body.light-theme .modal-overlay {
-    background: rgba(15,23,42,0.45);
-  }
-
-  .modal-box {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    max-height: 90vh;
-    overflow-y: auto;
-    width: 100%;
-    max-width: 640px;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
-  }
-
-  body.light-theme .modal-box {
-    box-shadow: 0 20px 50px rgba(15,23,42,0.18);
-  }
-
-  .modal-header {
-    padding: 20px 24px 16px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    position: sticky;
-    top: 0;
-    background: var(--card);
-    z-index: 10;
-  }
-
-  .modal-body { padding: 20px 24px; }
-  .modal-footer {
-    padding: 16px 24px;
-    border-top: 1px solid var(--border);
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    position: sticky;
-    bottom: 0;
-    background: var(--card);
-  }
-
-  input, select, textarea {
-    background: rgba(255,255,255,0.07);
-    border: 1px solid var(--border);
-    color: var(--foreground);
-    border-radius: 8px;
-    padding: 8px 12px;
-    width: 100%;
-    font-size: 14px;
-    transition: border-color 0.2s, box-shadow 0.2s;
-    outline: none;
-  }
-
-  body.light-theme input,
-  body.light-theme select,
-  body.light-theme textarea {
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
-    color: #0f172a;
-  }
-
-  input:focus, select:focus, textarea:focus {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 2px rgba(59,130,246,0.2);
-  }
-
-  select option { background: #1e293b; color: var(--foreground); }
-  body.light-theme select option { background: #ffffff; color: #0f172a; }
-
-  label { font-size: 13px; color: var(--muted-foreground); margin-bottom: 4px; display: block; font-weight: 500; }
-
+  /* ── BOTONES ────────────────────────────────────────────────────── */
   .btn {
-    padding: 8px 16px;
-    border-radius: 8px;
+    font-family: var(--font);
+    padding: 8px 14px;
+    border-radius: var(--r-md);
     font-size: 14px;
     font-weight: 600;
+    line-height: 1.2;
     cursor: pointer;
-    border: none;
-    transition: all 0.2s;
+    border: 1px solid transparent;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
     text-decoration: none;
-  }
-
-  .btn-primary { background: var(--primary); color: white; }
-  .btn-primary:hover { background: #1d4ed8; transform: translateY(-1px); }
-  .btn-danger { background: #dc2626; color: white; }
-  .btn-danger:hover { background: #b91c1c; }
-  .btn-ghost { background: rgba(255,255,255,0.07); color: var(--foreground); border: 1px solid var(--border); }
-  .btn-ghost:hover { background: rgba(255,255,255,0.12); }
-
-  body.light-theme .btn-ghost {
-    background: #f8fafc;
-    color: #1e293b;
-    border: 1px solid #cbd5e1;
-  }
-  body.light-theme .btn-ghost:hover {
-    background: #e2e8f0;
-  }
-
-  .btn-sm { padding: 6px 12px; font-size: 13px; border-radius: 6px; }
-  .btn-xs { padding: 4px 8px; font-size: 12px; border-radius: 5px; }
-
-  .fab {
-    position: fixed;
-    bottom: 28px;
-    right: 28px;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: #2563eb;
-    color: white;
-    font-size: 26px;
-    border: none;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 6px 20px rgba(37,99,235,0.4);
-    transition: all 0.2s;
-    z-index: 100;
-  }
-
-  .fab:hover { transform: scale(1.1) rotate(90deg); background: #1d4ed8; }
-
-  .nav-bar {
-    background: var(--card);
-    border-bottom: 1px solid var(--border);
-    padding: 0 20px;
-    height: 62px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    position: sticky;
-    top: 0;
-    z-index: 50;
-  }
-
-  body.light-theme .nav-bar {
-    background: #ffffff;
-    border-bottom: 1px solid #e2e8f0;
-    box-shadow: 0 1px 3px rgba(15,23,42,0.05);
-  }
-
-  .tab-bar {
-    display: flex;
-    border-bottom: 1px solid var(--border);
-    padding: 0 20px;
-    background: var(--card);
-    gap: 4px;
-    overflow-x: auto;
-  }
-
-  body.light-theme .tab-bar {
-    background: #ffffff;
-    border-bottom: 1px solid #e2e8f0;
-  }
-
-  .tab-btn {
-    padding: 14px 16px;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    border: none;
-    background: transparent;
-    color: var(--muted-foreground);
-    border-bottom: 2px solid transparent;
-    transition: all 0.2s;
+    transition: background-color .15s, border-color .15s, color .15s;
     white-space: nowrap;
   }
+  .btn:disabled { opacity: .55; cursor: progress; }
+  .btn-primary { background: var(--blue) !important; color: #fff !important; border-color: var(--blue); }
+  .btn-primary:hover { background: var(--blue-ink) !important; }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-danger:hover { background: var(--red-ink); }
+  .btn-ghost { background: var(--surface); color: var(--ink-2); border-color: var(--line); }
+  .btn-ghost:hover { background: var(--paper-2); border-color: #BFC7CD; color: var(--ink); }
+  .btn-sm { padding: 6px 11px; font-size: 13px; }
+  .btn-xs { padding: 4px 8px; font-size: 12.5px; gap: 5px; border-radius: var(--r-sm); }
+  .btn-icon { padding: 6px; }
 
-  .tab-btn:hover { color: var(--foreground); }
-  .tab-btn.active { color: #60a5fa; border-bottom-color: #60a5fa; }
-  body.light-theme .tab-btn.active { color: #2563eb; border-bottom-color: #2563eb; }
-
-  .stat-card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 16px 20px;
-    transition: all 0.2s;
+  .fab {
+    position: fixed; bottom: 24px; right: 24px;
+    height: 48px; padding: 0 18px 0 14px; border-radius: 24px;
+    background: var(--blue); color: #fff; border: none; cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+    font: 600 15px var(--font);
+    box-shadow: 0 8px 22px rgba(31,73,182,.32);
+    z-index: 100; transition: background-color .15s;
   }
+  .fab::after { content: 'Nueva actividad'; }
+  .fab:hover { background: var(--blue-ink); }
+  .fab i { width: 20px; height: 20px; }
 
-  body.light-theme .stat-card {
-    box-shadow: 0 1px 3px rgba(15,23,42,0.05);
+  /* ── NAVEGACIÓN ─────────────────────────────────────────────────── */
+  .nav-bar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    padding: 0 24px;
+    min-height: 60px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    position: sticky; top: 0; z-index: 50;
+    flex-wrap: wrap;
   }
-
-  .stat-card:hover { border-color: rgba(96,165,250,0.4); }
-  body.light-theme .stat-card:hover { border-color: #93c5fd; box-shadow: 0 4px 12px rgba(15,23,42,0.07); }
-
-  .ann-maintenance { border-left: 3px solid #f59e0b; background: rgba(245,158,11,0.08); }
-  .ann-warning     { border-left: 3px solid #ef4444; background: rgba(239,68,68,0.08); }
-  .ann-info        { border-left: 3px solid #38bdf8; background: rgba(56,189,248,0.08); }
-  .ann-alert       { border-left: 3px solid #f43f5e; background: rgba(244,63,94,0.1); }
-
-  body.light-theme .ann-maintenance { border-left: 4px solid #d97706; background: #fffbeb; border-top: 1px solid #fde68a; border-right: 1px solid #fde68a; border-bottom: 1px solid #fde68a; }
-  body.light-theme .ann-warning     { border-left: 4px solid #dc2626; background: #fef2f2; border-top: 1px solid #fecaca; border-right: 1px solid #fecaca; border-bottom: 1px solid #fecaca; }
-  body.light-theme .ann-info        { border-left: 4px solid #0284c7; background: #f0f9ff; border-top: 1px solid #bae6fd; border-right: 1px solid #bae6fd; border-bottom: 1px solid #bae6fd; }
-  body.light-theme .ann-alert       { border-left: 4px solid #e11d48; background: #fff1f2; border-top: 1px solid #fecdd3; border-right: 1px solid #fecdd3; border-bottom: 1px solid #fecdd3; }
-
-  .bar-track { background: rgba(255,255,255,0.08); border-radius: 4px; height: 24px; overflow: hidden; position: relative; }
-  body.light-theme .bar-track { background: #e2e8f0; }
-  .bar-fill  { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; font-size: 12px; font-weight: 600; color: white; transition: width 0.6s ease; min-width: 24px; }
-
-  .login-bg {
-    background: radial-gradient(ellipse at top, #1e3a5f 0%, #0f172a 50%, #0f172a 100%);
+  .role-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font: 600 13px var(--font-sign);
+    color: var(--ink-2);
+    padding-left: 12px;
+    border-left: 1px solid var(--line);
+    height: 22px;
   }
+  .user-chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 13px; font-weight: 600; color: var(--ink);
+    padding: 5px 4px;
+  }
+  .user-chip i { color: var(--muted); }
 
-  table { width: 100%; border-collapse: collapse; }
-  th { background: rgba(255,255,255,0.06); padding: 10px 12px; font-size: 12px; font-weight: 700; text-align: left; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); }
-  td { padding: 10px 12px; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.05); vertical-align: middle; }
-  tr:hover td { background: rgba(255,255,255,0.03); }
+  .tab-bar {
+    display: flex; gap: 2px;
+    padding: 0 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+  }
+  .tab-btn {
+    font-family: var(--font);
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 13px 14px 12px;
+    font-size: 14px; font-weight: 600;
+    cursor: pointer; border: none; background: transparent;
+    color: var(--muted);
+    border-bottom: 3px solid transparent;
+    white-space: nowrap;
+    transition: color .15s, border-color .15s;
+  }
+  .tab-btn:hover { color: var(--ink); }
+  .tab-btn.active { color: var(--ink); border-bottom-color: var(--ink); }
+  .tab-btn.active i { color: var(--blue); }
 
-  body.light-theme th { background: #f8fafc; color: #475569; border-bottom: 1px solid #e2e8f0; }
-  body.light-theme td { border-bottom: 1px solid #f1f5f9; color: #0f172a; }
-  body.light-theme tr:hover td { background: #f8fafc; }
+  .section-title {
+    font: 600 18px/1.2 var(--font-sign);
+    color: var(--ink);
+    margin: 0 0 12px;
+    display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  }
+  .section-title small { font: 500 13px var(--font); color: var(--muted); }
 
-  .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  /* ── KANBAN: cada columna es una "línea" ───────────────────────── */
+  .kanban-board {
+    display: flex; gap: 12px;
+    overflow-x: auto;
+    padding-bottom: 16px;
+    min-height: calc(100vh - 140px);
+  }
+  .kanban-col {
+    --st: var(--muted);
+    min-width: 250px; width: 250px; flex: 1 0 250px;
+    display: flex; flex-direction: column;
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    border-top: 4px solid var(--st);
+    border-radius: var(--r-md);
+  }
+  .kanban-col-header {
+    padding: 11px 12px 10px;
+    display: flex; align-items: center; justify-content: space-between;
+    font: 600 15px var(--font-sign);
+    color: var(--ink);
+  }
+  .kanban-col-header .col-name { display: inline-flex; align-items: center; gap: 8px; }
+  .kanban-col-header .col-name i { color: var(--st); width: 17px; height: 17px; }
+  .kanban-col-header .col-count {
+    font: 600 13px var(--font);
+    color: var(--muted);
+    min-width: 24px; text-align: right;
+  }
+  .kanban-col-body {
+    flex: 1; padding: 2px 8px 8px;
+    overflow-y: auto; min-height: 180px;
+    border-radius: 0 0 var(--r-md) var(--r-md);
+  }
+  .kanban-col-body.drag-over { background: var(--blue-tint) !important; outline: 2px dashed var(--blue); outline-offset: -6px; }
+  .col-urgent   { } .kanban-col:has(.col-urgent)   { --st: var(--red); }
+  .col-assigned { } .kanban-col:has(.col-assigned) { --st: var(--blue); }
+  .col-pending  { } .kanban-col:has(.col-pending)  { --st: var(--amber); }
+  .col-progress { } .kanban-col:has(.col-progress) { --st: var(--teal); }
+  .col-done     { } .kanban-col:has(.col-done)     { --st: var(--green); }
 
-  .progress-track { background: rgba(255,255,255,0.1); border-radius: 999px; height: 6px; }
-  body.light-theme .progress-track { background: #e2e8f0; }
-  .progress-fill  { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #3b82f6, #8b5cf6); transition: width 0.4s; }
+  .activity-card {
+    background: var(--surface);
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-md);
+    padding: 11px 12px 10px;
+    margin-bottom: 8px;
+    cursor: grab;
+    position: relative;
+    color: var(--ink);
+    box-shadow: var(--shadow-1);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .activity-card:hover { border-color: #B8C1C8; box-shadow: 0 3px 10px rgba(23,33,43,.08); }
+  .activity-card.dragging { opacity: .5; cursor: grabbing; }
+  .activity-card.urgent-card { box-shadow: inset 3px 0 0 var(--red), var(--shadow-1); }
 
-  .ann-modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.8);
-    backdrop-filter: blur(6px);
-    z-index: 2000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  /* ── ESTADOS (pastilla tipo línea de metro) ─────────────────────── */
+  .st-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font: 600 13px var(--font-sign);
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .st-pill::before {
+    content: ''; width: 10px; height: 10px; border-radius: 3px;
+    background: var(--st, var(--muted));
+  }
+  .st-urgent { --st: var(--red); } .st-assigned { --st: var(--blue); } .st-pending { --st: var(--amber); }
+  .st-in_progress { --st: var(--teal); } .st-completed { --st: var(--green); }
+
+  .signal-stripe { display: flex; gap: 4px; }
+  .signal-stripe span { height: 4px; flex: 1; border-radius: 2px; }
+
+  /* ── MODALES ────────────────────────────────────────────────────── */
+  .modal-overlay, .ann-modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(23,33,43,0.48);
+    z-index: 1000;
+    display: flex; align-items: center; justify-content: center;
     padding: 16px;
   }
-
-  body.light-theme .ann-modal-overlay {
-    background: rgba(15,23,42,0.45);
+  .ann-modal-overlay { z-index: 2000; }
+  .modal-box {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    max-height: 90vh; overflow-y: auto;
+    width: 100%; max-width: 640px;
+    box-shadow: var(--shadow-pop);
+    animation: pop .16s ease-out;
+  }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .modal-header {
+    padding: 18px 22px 14px;
+    border-bottom: 1px solid var(--line-2);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    position: sticky; top: 0; background: var(--surface); z-index: 10;
+  }
+  .modal-header h2 { font-size: 19px !important; display: flex; align-items: center; gap: 8px; color: var(--ink) !important; }
+  .modal-header h2 i { color: var(--muted); }
+  .modal-header button:last-child { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--r-md); }
+  .modal-header button:last-child:hover { background: var(--paper-2) !important; color: var(--ink) !important; }
+  .modal-body { padding: 18px 22px; }
+  .modal-footer {
+    padding: 14px 22px;
+    border-top: 1px solid var(--line-2);
+    display: flex; justify-content: flex-end; gap: 8px;
+    position: sticky; bottom: 0; background: var(--surface);
   }
 
+  /* ── FORMULARIOS ────────────────────────────────────────────────── */
+  input, select, textarea {
+    font-family: var(--font);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    border-radius: var(--r-md);
+    padding: 8px 11px;
+    width: 100%;
+    font-size: 14px;
+    transition: border-color .15s, box-shadow .15s;
+    outline: none;
+  }
+  input::placeholder, textarea::placeholder { color: var(--muted-2); }
+  input:hover, select:hover, textarea:hover { border-color: #B8C1C8; }
+  input:focus, select:focus, textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(31,73,182,.15); }
+  select option { background: #fff; color: var(--ink); }
+  label { font-size: 13px; color: var(--ink-2); margin-bottom: 4px; display: block; font-weight: 600; }
+
+  /* ── TARJETAS / MÉTRICAS ────────────────────────────────────────── */
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    padding: 16px 18px;
+  }
+  .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; margin: 14px 0; }
+  .metric .v { font: 600 26px/1 var(--font-sign); color: var(--ink); }
+  .metric .k { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+
+  /* ── AVISOS ─────────────────────────────────────────────────────── */
+  .ann-maintenance, .ann-warning, .ann-info, .ann-alert {
+    background: var(--surface) !important;
+    border: 1px solid var(--line) !important;
+    border-left: 4px solid var(--ann) !important;
+  }
+  .ann-maintenance { --ann: var(--amber); }
+  .ann-warning     { --ann: var(--red); }
+  .ann-info        { --ann: var(--blue); }
+  .ann-alert       { --ann: var(--red); }
+
+  /* ── BARRAS ─────────────────────────────────────────────────────── */
+  .bar-track { background: var(--paper); border-radius: 3px; height: 22px; overflow: hidden; position: relative; }
+  .bar-fill  { height: 100%; border-radius: 3px; display: flex; align-items: center; padding-left: 8px; font-size: 12px; font-weight: 600; color: #fff; }
+  .progress-track { background: var(--line-2); border-radius: 3px; height: 6px; overflow: hidden; }
+  .progress-fill  { height: 100%; border-radius: 3px; background: var(--blue); transition: width .3s; }
+
+  /* ── TABLAS ─────────────────────────────────────────────────────── */
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    background: var(--paper-2);
+    padding: 10px 12px;
+    font-size: 12.5px; font-weight: 600;
+    text-align: left;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  td { padding: 10px 12px; font-size: 13.5px; border-bottom: 1px solid var(--line-2); vertical-align: middle; color: var(--ink); }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: #FAFBFB; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px;
+    border-radius: var(--r-sm);
+    font-size: 12px; font-weight: 600;
+    line-height: 1.5;
+  }
+
+  /* ── OBSERVACIONES ──────────────────────────────────────────────── */
   .insight-card {
-    background: rgba(59,130,246,0.1);
-    border: 1px solid rgba(59,130,246,0.2);
-    border-radius: 10px;
-    padding: 12px 16px;
+    --tone: var(--blue);
+    display: flex; gap: 10px; align-items: flex-start;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--tone);
+    border-radius: var(--r-md);
+    padding: 11px 14px;
     margin-bottom: 8px;
-    font-size: 13px;
-    line-height: 1.6;
+    font-size: 14px; line-height: 1.5;
+    color: var(--ink-2);
+    max-width: 980px;
   }
+  .insight-card i { color: var(--tone); margin-top: 2px; width: 17px; height: 17px; }
+  .insight-card.warn    { --tone: var(--amber); }
+  .insight-card.danger  { --tone: var(--red); }
+  .insight-card.success { --tone: var(--green); }
 
-  .insight-card.warn    { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.25); }
-  .insight-card.danger  { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.25); }
-  .insight-card.success { background: rgba(34,197,94,0.1); border-color: rgba(34,197,94,0.25); }
-
-  body.light-theme .insight-card         { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
-  body.light-theme .insight-card.warn    { background: #fffbeb; border-color: #fde68a; color: #92400e; }
-  body.light-theme .insight-card.danger  { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
-  body.light-theme .insight-card.success { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
-
+  /* ── TOAST ──────────────────────────────────────────────────────── */
   .toast-msg {
-    position: fixed;
-    bottom: 24px;
-    left: 50%;
+    position: fixed; bottom: 24px; left: 50%;
     transform: translateX(-50%);
-    background: #0f172a;
-    color: #ffffff;
-    border: 1px solid #334155;
-    padding: 10px 18px;
-    border-radius: 10px;
-    font-size: 13px;
-    font-weight: 600;
+    background: var(--ink); color: #fff;
+    padding: 10px 16px 10px 13px;
+    border-radius: var(--r-md);
+    font-size: 14px; font-weight: 500;
+    display: flex; align-items: center; gap: 9px;
     z-index: 3000;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.25);
-    animation: fadeIn 0.2s ease;
+    box-shadow: 0 10px 28px rgba(23,33,43,.28);
+    animation: toastIn .18s ease-out;
+    max-width: calc(100vw - 32px);
   }
+  .toast-msg i { width: 17px; height: 17px; }
+  .toast-msg.ok i { color: #7FD49A; }
+  .toast-msg.warn i { color: #F2B866; }
+  @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .fade-in { animation: fadeIn .2s ease; }
 
-  @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
-  .fade-in { animation: fadeIn 0.3s ease; }
+  /* ── LOGIN ──────────────────────────────────────────────────────── */
+  .login-screen {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: minmax(320px, 5fr) 6fr;
+    background: var(--paper);
+  }
+  .login-brand {
+    background: var(--ink);
+    color: #E8ECEE;
+    padding: 48px 56px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    gap: 48px;
+  }
+  .login-brand h1 {
+    font: 600 44px/1.05 var(--font-sign);
+    color: #fff;
+    margin: 0 0 14px;
+    max-width: 12ch;
+  }
+  .login-brand p { color: #A9B3BB; font-size: 16px; line-height: 1.55; margin: 0; max-width: 38ch; }
+  .line-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; max-width: 320px; }
+  .line-legend li {
+    display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 14px;
+    font: 500 16px var(--font-sign); color: #DDE3E7;
+  }
+  .line-legend li span { height: 8px; border-radius: 4px; }
+  .login-form-wrap { display: flex; align-items: center; justify-content: center; padding: 40px 24px; }
+  .login-form { width: 100%; max-width: 360px; }
+  .login-form h2 { font: 600 26px var(--font-sign); margin: 0 0 6px; color: var(--ink); }
+  .login-form .sub { color: var(--muted); margin: 0 0 26px; font-size: 14.5px; }
+  .login-form .field { margin-bottom: 16px; }
+  .login-form input { padding: 11px 12px; font-size: 15px; }
+  .login-form .btn-primary { width: 100%; justify-content: center; padding: 12px 16px; font-size: 15px; margin-top: 6px; }
+  .login-error {
+    display: none;
+    background: var(--red-tint);
+    border: 1px solid var(--red-line);
+    color: var(--red-ink);
+    border-radius: var(--r-md);
+    padding: 10px 12px 10px 36px;
+    margin-bottom: 18px;
+    font-size: 13.5px;
+    position: relative;
+  }
+  .login-error::before {
+    content: ''; position: absolute; left: 12px; top: 11px; width: 16px; height: 16px;
+    background: currentColor;
+    -webkit-mask: var(--ic) center/contain no-repeat; mask: var(--ic) center/contain no-repeat;
+  }
+  @media (max-width: 860px) {
+    .login-screen { grid-template-columns: 1fr; }
+    .login-brand { padding: 28px 24px; gap: 24px; }
+    .login-brand h1 { font-size: 32px; }
+    .line-legend { display: none; }
+  }
 
   @media (max-width: 768px) {
-    .kanban-col { min-width: 220px; }
-    .tab-btn { padding: 12px 12px; font-size: 12px; }
+    .nav-bar { padding: 10px 14px; }
+    .tab-bar { padding: 0 10px; }
+    .tab-btn { padding: 12px 10px 11px; font-size: 13.5px; }
+    .kanban-col { min-width: 82vw; }
+    .fab::after { content: ''; }
+    .fab { width: 52px; height: 52px; padding: 0; justify-content: center; }
   }
 </style>
 </head>
@@ -463,7 +519,7 @@
 // =====================================================================
 // CONSTANTS & BRANDING
 // =====================================================================
-const MRP_LOGO_DATA_URI = "data:image/png;base64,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";
+const MRP_LOGO_DATA_URI = "data:image/png;base64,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";
 
 const CATEGORIES_DEFAULT = [
   { id:'cat01', name:'REVISION DASHBOARD', weight:1.0, evidence:'Captura de pantalla del dashboard' },
@@ -538,7 +594,7 @@ function buildSampleActivities() {
     { id:'act028', engineerId:'jesus',   engineerName:'Jesús',   categoryId:'cat11', categoryName:'APOYO EN CAMPO PRUEBAS',                             status:'assigned',   date:'2026-11-26', unit:'Línea 4 - Tramo Sur',              description:'Apoyo en campo para pruebas de integración sistema nuevo.',               comments:'',                                                      timeMinutes:0,   estimatedMinutes:180, evidence:[], origin:'supervisor', assignedBy:'Supervisor' },
     { id:'act029', engineerId:'jesus',   engineerName:'Jesús',   categoryId:'cat13', categoryName:'MANTENIMIENTO PREVENTIVO',                           status:'pending',    date:'2026-11-28', unit:'VAL-036 al VAL-040',               description:'Mantenimiento preventivo validadores VORTEX recibidos.',                  comments:'',                                                      timeMinutes:0,   estimatedMinutes:120, evidence:[] },
     // ── WEEK 49 (BANDEJA ABIERTA COMPARTIDA) ─────────────────────────
-    { id:'act030', engineerId:'',        engineerName:'Disponible (Equipo)', categoryId:'cat02', categoryName:'REVISION VALIDADORES', status:'assigned', date:'2026-12-07', unit:'TVM-050, TVM-051 - Línea 3', description:'Revisión disponible para el primer ingeniero libre. Reporte de lector lento.', comments:'Tomar y mover a En Proceso al atender.', timeMinutes:0, estimatedMinutes:60, evidence:[], origin:'supervisor', assignedBy:'Supervisor', isOpenPool:true },
+    { id:'act030', engineerId:'',        engineerName:'Disponible (Equipo)', categoryId:'cat02', categoryName:'REVISION VALIDADORES', status:'assigned', date:'2026-12-07', unit:'TVM-050, TVM-051 - Línea 3', description:'Revisión disponible para el primer ingeniero libre. Reporte de lector lento.', comments:'Tomar y mover a En proceso al atender.', timeMinutes:0, estimatedMinutes:60, evidence:[], origin:'supervisor', assignedBy:'Supervisor', isOpenPool:true },
     { id:'act031', engineerId:'',        engineerName:'Disponible (Equipo)', categoryId:'cat03', categoryName:'ATENCION FOLIO',       status:'assigned', date:'2026-12-07', unit:'F-2026-312',                 description:'Atención de folio abierto en estación Indios Verdes.',                       comments:'Actividad abierta para el equipo.',       timeMinutes:0, estimatedMinutes:90, evidence:[], origin:'supervisor', assignedBy:'Supervisor', isOpenPool:true },
   ];
   return raw.map(a => {
@@ -888,7 +944,7 @@ function completionRate(activities) {
 }
 
 function statusLabel(s) {
-  return { urgent:'Prioritaria', assigned:'Asignada', pending:'Pendiente', in_progress:'En Proceso', completed:'Finalizada' }[s] || s;
+  return { urgent:'Prioritaria', assigned:'Asignada', pending:'Pendiente', in_progress:'En proceso', completed:'Finalizada' }[s] || s;
 }
 
 function isPoolActivity(a) {
@@ -907,18 +963,22 @@ function originLabel(origin) {
 function originBadgeHtml(a) {
   const o = getActivityOrigin(a);
   return o === 'supervisor'
-    ? `<span class="badge" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; font-size:11px;">📌 Asignada por supervisor</span>`
-    : `<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #bbf7d0; font-size:11px;">⚡ Proactivo</span>`;
+    ? `<span class="badge" style="background:var(--blue-tint); color:var(--blue); border:1px solid var(--blue-line); font-size:11px;"><i class=i-pin></i> Asignada por supervisor</span>`
+    : `<span class="badge" style="background:var(--green-tint); color:var(--green-ink); border:1px solid var(--green-line); font-size:11px;"><i class=i-zap></i> Proactivo</span>`;
+}
+
+function statusPill(s) {
+  return `<span class="st-pill st-${s}">${statusLabel(s)}</span>`;
 }
 
 function statusColor(s, lightTheme = false) {
   if (lightTheme) {
-    return { urgent:'#dc2626', assigned:'#2563eb', pending:'#d97706', in_progress:'#7c3aed', completed:'#16a34a' }[s] || '#475569';
+    return { urgent:'var(--red)', assigned:'var(--blue)', pending:'var(--amber)', in_progress:'var(--teal)', completed:'var(--green)' }[s] || 'var(--muted)';
   }
-  return { urgent:'#ef4444', assigned:'#60a5fa', pending:'#f59e0b', in_progress:'#a78bfa', completed:'#4ade80' }[s] || '#94a3b8';
+  return { urgent:'var(--red)', assigned:'var(--blue-line)', pending:'var(--amber)', in_progress:'var(--teal)', completed:'var(--green)' }[s] || 'var(--muted-2)';
 }
 
-function typeIcon(t)  { return { maintenance:'🔧', warning:'⚠️', info:'ℹ️', alert:'🚨' }[t] || 'ℹ️'; }
+function typeIcon(t)  { return { maintenance:'<i class=i-wrench></i>', warning:'<i class=i-triangle-alert></i>', info:'<i class=i-info></i>', alert:'<i class=i-siren></i>' }[t] || '<i class=i-info></i>'; }
 function typeBadge(t) { return { maintenance:'ann-maintenance', warning:'ann-warning', info:'ann-info', alert:'ann-alert' }[t] || 'ann-info'; }
 function typeLabel(t) { return { maintenance:'Mantenimiento', warning:'Advertencia', info:'Información', alert:'Alerta' }[t] || t; }
 
@@ -940,8 +1000,13 @@ function showToast(msg) {
   if (existing) existing.remove();
   const el = document.createElement('div');
   el.id = 'app-toast';
-  el.className = 'toast-msg';
-  el.textContent = msg;
+  const m = String(msg);
+  let kind = 'info', icon = 'info', text = m;
+  if (/^✓/.test(m)) { kind = 'ok'; icon = 'check'; text = m.replace(/^✓\s*/, ''); }
+  else if (/^⚠️?/.test(m)) { kind = 'warn'; icon = 'triangle-alert'; text = m.replace(/^⚠️?\s*/, ''); }
+  el.className = 'toast-msg ' + kind;
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<i class=i-${icon}></i><span>${escHtml(text)}</span>`;
   document.body.appendChild(el);
   setTimeout(() => { if (el.parentNode) el.remove(); }, 3200);
 }
@@ -969,30 +1034,38 @@ function render() {
 // LOGIN
 // =====================================================================
 function renderLogin() {
+  const lines = [
+    ['var(--red)', 'Prioritaria'], ['var(--blue)', 'Asignada'], ['var(--amber)', 'Pendiente'],
+    ['var(--teal)', 'En proceso'], ['var(--green)', 'Finalizada'],
+  ];
   return `
-  <div class="login-bg" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1rem;">
-    <div style="width:100%;max-width:380px;" class="fade-in">
-      <div style="text-align:center; margin-bottom:28px;">
-        <img src="${MRP_LOGO_DATA_URI}" alt="MRP Technology Solutions" class="brand-logo-dark" style="height:58px; width:auto; max-width:260px; margin:0 auto 12px;">
-        <p style="color:var(--muted-foreground); font-size:14px; margin:0; letter-spacing:0.3px;">Sistema de Control Operativo</p>
+  <div class="login-screen">
+    <section class="login-brand">
+      <img src="${MRP_LOGO_DATA_URI}" alt="MRP Technology Solutions" class="brand-logo-dark" style="height:30px; width:auto; align-self:flex-start;">
+      <div>
+        <h1>Control operativo</h1>
+        <p>Actividades semanales del equipo de campo: validadores, TVM, cajeros y reportes MRP.</p>
       </div>
-      <div style="background:var(--card); border:1px solid var(--border); border-radius:16px; padding:28px 24px; box-shadow:0 20px 60px rgba(0,0,0,0.5);">
-        <div id="login-error" style="display:none; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); border-radius:8px; padding:10px 14px; margin-bottom:16px; font-size:13px; color:#fca5a5;">
-          ✕ Credenciales incorrectas. Intente de nuevo.
+      <ul class="line-legend" aria-label="Estados de una actividad">
+        ${lines.map(([c, t]) => `<li><span style="background:${c}"></span>${t}</li>`).join('')}
+      </ul>
+    </section>
+    <section class="login-form-wrap">
+      <form class="login-form fade-in" onsubmit="return false;">
+        <h2>Iniciar sesión</h2>
+        <p class="sub">Usa el usuario y la contraseña que te dio tu supervisor.</p>
+        <div id="login-error" class="login-error i-circle-alert" role="alert"></div>
+        <div class="field">
+          <label for="login-user">Usuario</label>
+          <input id="login-user" type="text" placeholder="Ej. carlos" autocomplete="username" autocapitalize="none" spellcheck="false">
         </div>
-        <div style="margin-bottom:14px;">
-          <label>Usuario</label>
-          <input id="login-user" type="text" placeholder="Ingresa tu usuario" autocomplete="username" style="margin-top:4px;">
+        <div class="field">
+          <label for="login-pass">Contraseña</label>
+          <input id="login-pass" type="password" autocomplete="current-password">
         </div>
-        <div style="margin-bottom:20px;">
-          <label>Contraseña</label>
-          <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password" style="margin-top:4px;">
-        </div>
-        <button id="btn-login" class="btn btn-primary" style="width:100%; justify-content:center; padding:10px 16px; font-size:15px;">
-          Iniciar Sesión →
-        </button>
-      </div>
-    </div>
+        <button id="btn-login" type="button" class="btn btn-primary">Iniciar sesión</button>
+      </form>
+    </section>
   </div>`;
 }
 
@@ -1002,7 +1075,7 @@ function attachLoginEvents() {
     const p = (document.getElementById('login-pass').value || '').trim();
     const errEl = document.getElementById('login-error');
     const btn = document.getElementById('btn-login');
-    const fail = (msg) => { errEl.textContent = msg; errEl.style.display = 'block'; if (btn) btn.disabled = false; };
+    const fail = (msg) => { errEl.textContent = msg.replace(/^✕\s*/, ''); errEl.style.display = 'block'; if (btn) btn.disabled = false; };
     if (!sb) return fail('✕ La aplicación no está configurada (falta config.js).');
     if (!u || !p) return fail('✕ Escribe tu usuario y contraseña.');
     if (btn) btn.disabled = true;
@@ -1082,45 +1155,45 @@ function showAnnouncementsModal(showAll = false) {
   overlay.id = 'ann-modal-overlay';
   overlay.className = 'ann-modal-overlay';
   overlay.innerHTML = `
-    <div style="background:var(--card); border:1px solid var(--border); border-radius:16px; max-width:560px; width:100%; max-height:85vh; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(15,23,42,0.2);" class="fade-in">
+    <div style="background:var(--card); border:1px solid var(--border); border-radius:var(--r-md); max-width:560px; width:100%; max-height:85vh; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(15,23,42,0.2);" class="fade-in">
       <div style="padding:20px 24px 14px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-shrink:0;">
         <div style="display:flex; align-items:center; gap:10px;">
-          <span style="font-size:24px;">📢</span>
+          <span style="font-size:24px;"><i class=i-megaphone></i></span>
           <div>
-            <h2 style="font-size:16px; font-weight:700; margin:0; color:#0f172a;">${showAll ? 'Tablero de Avisos (Historial Activo)' : 'Avisos Importantes Pendientes'}</h2>
-            <p style="font-size:12px; color:#475569; margin:2px 0 0;">
+            <h2 style="font-size:16px; font-weight:700; margin:0; color:var(--ink);">${showAll ? 'Tablero de avisos (Historial Activo)' : 'Avisos pendientes'}</h2>
+            <p style="font-size:12px; color:var(--muted); margin:2px 0 0;">
               ${pending.length ? `${pending.length} aviso(s) pendiente(s) de confirmar "Enterado"` : 'Todos los avisos activos han sido confirmados'}
             </p>
           </div>
         </div>
-        <button id="close-ann-x" style="background:none;border:none;color:#64748b;font-size:22px;cursor:pointer;line-height:1;">×</button>
+        <button aria-label="Cerrar" id="close-ann-x" style="background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;line-height:1;"><i class=i-x></i></button>
       </div>
       <div style="padding:16px 24px; overflow-y:auto; flex:1;">
         ${list.map(a => {
           const ackInfo = a.acks && a.acks[uid];
           return `
-          <div class="${typeBadge(a.type)}" style="border-radius:10px; padding:12px 14px; margin-bottom:10px;">
+          <div class="${typeBadge(a.type)}" style="border-radius:var(--r-md); padding:12px 14px; margin-bottom:10px;">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
               <span style="font-size:18px;">${typeIcon(a.type)}</span>
-              <span style="font-weight:700; font-size:14px; color:#0f172a;">${escHtml(a.title)}</span>
-              <span style="margin-left:auto; font-size:11px; color:#334155; background:#ffffff; border:1px solid #cbd5e1; padding:2px 8px; border-radius:999px; font-weight:600;">${typeLabel(a.type)}</span>
+              <span style="font-weight:700; font-size:14px; color:var(--ink);">${escHtml(a.title)}</span>
+              <span style="margin-left:auto; font-size:11px; color:var(--ink-2); background:#fff; border:1px solid var(--line); padding:2px 8px; border-radius:var(--r-sm); font-weight:600;">${typeLabel(a.type)}</span>
             </div>
-            <p style="font-size:13px; color:#1e293b; margin:0 0 10px; line-height:1.6;">${escHtml(a.content)}</p>
+            <p style="font-size:13px; color:var(--ink-2); margin:0 0 10px; line-height:1.6;">${escHtml(a.content)}</p>
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; border-top:1px solid rgba(15,23,42,0.08); padding-top:8px;">
-              <span style="font-size:11px; color:#64748b;">Publicado por ${escHtml(a.authorName)} · ${fmtDateTime(a.createdAt)}</span>
+              <span style="font-size:11px; color:var(--muted);">Publicado por ${escHtml(a.authorName)} · ${fmtDateTime(a.createdAt)}</span>
               ${ackInfo
-                ? `<span class="badge" style="background:#dcfce7; color:#166534; border:1px solid #bbf7d0; font-size:11px;">✓ Enterado · ${fmtDateTime(ackInfo.at)}</span>`
-                : `<button onclick="ackAnnouncement('${a.id}')" class="btn btn-primary btn-xs">✓ Confirmar Enterado</button>`
+                ? `<span class="badge" style="background:var(--green-tint); color:var(--green-ink); border:1px solid var(--green-line); font-size:11px;"><i class=i-check></i> Enterado · ${fmtDateTime(ackInfo.at)}</span>`
+                : `<button onclick="ackAnnouncement('${a.id}')" class="btn btn-primary btn-xs"><i class=i-check></i> Confirmar enterado</button>`
               }
             </div>
           </div>`;
         }).join('')}
       </div>
       <div style="padding:14px 24px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; flex-shrink:0;">
-        <span style="font-size:12px; color:#64748b;">Los avisos confirmados no volverán a mostrarse al iniciar sesión.</span>
+        <span style="font-size:12px; color:var(--muted);">Los avisos confirmados no volverán a mostrarse al iniciar sesión.</span>
         <div style="display:flex; gap:8px;">
           <button id="dismiss-ann-btn" class="btn btn-ghost btn-sm">Cerrar</button>
-          ${pending.length ? `<button id="ack-all-ann-btn" class="btn btn-primary btn-sm">✓ Confirmar todos como Enterado</button>` : ''}
+          ${pending.length ? `<button id="ack-all-ann-btn" class="btn btn-primary btn-sm"><i class=i-check></i> Confirmar todos como enterado</button>` : ''}
         </div>
       </div>
     </div>`;
@@ -1140,7 +1213,7 @@ function updateEngineerAvisosBtn() {
   const btn = document.getElementById('btn-eng-avisos');
   if (!btn || !state.currentUser) return;
   const pendingCount = getUnackedAnnouncements(state.currentUser.id).length;
-  btn.innerHTML = `📢 Avisos${pendingCount ? ` <span class="badge" style="background:#dc2626;color:#ffffff;font-size:11px;padding:1px 6px;">${pendingCount}</span>` : ''}`;
+  btn.innerHTML = `<i class=i-megaphone></i> Avisos${pendingCount ? ` <span class="badge" style="background:var(--red);color:#fff;font-size:11px;padding:1px 6px;">${pendingCount}</span>` : ''}`;
 }
 
 function ackAnnouncement(annId) {
@@ -1182,7 +1255,7 @@ function ackAllAnnouncements() {
   const overlay = document.getElementById('ann-modal-overlay');
   if (overlay) overlay.remove();
   state.showAnnouncements = false;
-  showToast('✓ Todos los avisos confirmados como Enterado');
+  showToast('✓ Todos los avisos confirmados como enterado');
 }
 
 // =====================================================================
@@ -1196,7 +1269,7 @@ function renderEngineerLayout() {
       ${renderEngineerSummaryBar()}
       ${renderKanbanBoard()}
     </div>
-    <button class="fab" id="fab-add" title="Nueva actividad">+</button>
+    <button class="fab" aria-label="Nueva actividad" id="fab-add" title="Nueva actividad"><i class=i-plus></i></button>
     <div id="modal-container"></div>
   </div>`;
 }
@@ -1221,21 +1294,21 @@ function renderEngineerSummaryBar() {
   const sortedBuckets = Object.values(weekBuckets).sort((a,b) => (b.year - a.year) || (b.week - a.week)).slice(0, 8);
 
   return `
-  <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; flex-wrap:wrap; background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; box-shadow:0 1px 2px rgba(15,23,42,0.04);">
+  <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; flex-wrap:wrap; background:#fff; border:1px solid var(--line); border-radius:var(--r-md); padding:10px 14px; box-shadow:0 1px 2px rgba(15,23,42,0.04);">
     <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:13px;">
-      <span style="font-weight:700; color:#0f172a;">📅 Semana ${state.selectedWeek}/${state.selectedYear}</span>
-      <span style="color:#64748b;">${wk.startFmt} – ${wk.endFmt}</span>
-      <span class="badge" style="background:#dbeafe; color:#1d4ed8;">${myWeek.length} mía(s)</span>
-      ${poolWeek.length ? `<span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a;">🌐 ${poolWeek.length} disponible(s) en Asignada</span>` : ''}
-      <span class="badge" style="background:#f1f5f9; color:#334155; border:1px solid #e2e8f0;">⏱ ${formatMinutes(totalMins)}</span>
+      <span style="font-weight:700; color:var(--ink);"><i class=i-calendar></i> Semana ${state.selectedWeek}/${state.selectedYear}</span>
+      <span style="color:var(--muted);">${wk.startFmt} – ${wk.endFmt}</span>
+      <span class="badge" style="background:var(--blue-tint); color:var(--blue);">${myWeek.length} mía(s)</span>
+      ${poolWeek.length ? `<span class="badge" style="background:var(--amber-tint); color:var(--amber-ink); border:1px solid var(--amber-line);"><i class=i-inbox></i> ${poolWeek.length} disponible(s) en Asignada</span>` : ''}
+      <span class="badge" style="background:var(--paper-2); color:var(--ink-2); border:1px solid var(--line);"><i class=i-timer></i> ${formatMinutes(totalMins)}</span>
     </div>
     ${sortedBuckets.length ? `
     <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-      <span style="font-size:12px; color:#64748b;">Semanas con actividad:</span>
+      <span style="font-size:12px; color:var(--muted);">Semanas con actividad:</span>
       ${sortedBuckets.map(b => {
         const active = b.week === state.selectedWeek && b.year === state.selectedYear;
         const tot = b.count + b.poolCount;
-        return `<button onclick="jumpEngineerWeek(${b.week},${b.year})" class="btn btn-xs" style="${active ? 'background:#2563eb;color:#ffffff;' : 'background:#f8fafc;color:#334155;border:1px solid #cbd5e1;'}">S${b.week}/${b.year} (${tot})</button>`;
+        return `<button onclick="jumpEngineerWeek(${b.week},${b.year})" class="btn btn-xs" style="${active ? 'background:var(--blue);color:#fff;' : 'background:var(--paper-2);color:var(--ink-2);border:1px solid var(--line);'}">S${b.week}/${b.year} (${tot})</button>`;
       }).join('')}
     </div>` : ''}
   </div>`;
@@ -1254,27 +1327,24 @@ function renderEngineerNav() {
   return `
   <nav class="nav-bar">
     <div style="display:flex; align-items:center; gap:12px;">
-      <img src="${MRP_LOGO_DATA_URI}" alt="MRP Technology Solutions" class="brand-logo-light" style="height:34px; width:auto; max-width:175px;">
-      <span style="font-size:12px; background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; border-radius:999px; padding:2px 10px; font-weight:700; letter-spacing:0.4px;">INGENIERO</span>
+      <img src="${MRP_LOGO_DATA_URI}" alt="MRP Technology Solutions" class="brand-logo-light" style="height:20px; width:auto;">
+      <span class="role-pill">Ingeniería de campo</span>
     </div>
     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-      <div style="display:flex; align-items:center; gap:6px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:4px 10px;">
-        <span style="font-size:12px; color:#475569; font-weight:500;">Semana</span>
-        <select id="eng-week-sel" style="background:transparent; border:none; color:#0f172a; font-size:14px; font-weight:700; width:56px; padding:2px; outline:none; box-shadow:none;">
+      <div style="display:flex; align-items:center; gap:6px; background:var(--paper-2); border:1px solid var(--line); border-radius:8px; padding:4px 10px;">
+        <span style="font-size:12px; color:var(--muted); font-weight:500;">Semana</span>
+        <select id="eng-week-sel" style="background:transparent; border:none; color:var(--ink); font-size:14px; font-weight:700; width:56px; padding:2px; outline:none; box-shadow:none;">
           ${Array.from({length:53},(_,i)=>`<option value="${i+1}" ${i+1===state.selectedWeek?'selected':''}>${i+1}</option>`).join('')}
         </select>
-        <select id="eng-year-sel" style="background:transparent; border:none; color:#475569; font-size:13px; font-weight:700; width:64px; padding:2px; outline:none; box-shadow:none;">
+        <select id="eng-year-sel" style="background:transparent; border:none; color:var(--muted); font-size:13px; font-weight:700; width:64px; padding:2px; outline:none; box-shadow:none;">
           ${[2025,2026,2027].map(y=>`<option value="${y}" ${y===state.selectedYear?'selected':''}>${y}</option>`).join('')}
         </select>
-        <span class="hidden lg:inline" style="font-size:12px; color:#64748b;" id="week-range-label">${wk.startFmt} – ${wk.endFmt}</span>
+        <span class="hidden lg:inline" style="font-size:12px; color:var(--muted);" id="week-range-label">${wk.startFmt} – ${wk.endFmt}</span>
       </div>
-      <button id="btn-eng-avisos" class="btn btn-ghost btn-sm" title="Consultar historial de avisos">📢 Avisos${pendingCount ? ` <span class="badge" style="background:#dc2626;color:#ffffff;font-size:11px;padding:1px 6px;">${pendingCount}</span>` : ''}</button>
-      <button id="btn-eng-sync" class="btn btn-ghost btn-sm" title="Actualizar datos en tiempo real">🔄 Actualizar</button>
-      <div style="display:flex; align-items:center; gap:6px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:5px 10px; color:#1d4ed8;">
-        <span>👷</span>
-        <span style="font-size:13px; font-weight:700;">${escHtml(state.currentUser.name)}</span>
-      </div>
-      <button id="btn-logout" class="btn btn-ghost btn-sm">Salir →</button>
+      <button id="btn-eng-avisos" class="btn btn-ghost btn-sm" title="Consultar historial de avisos"><i class=i-megaphone></i> Avisos${pendingCount ? ` <span class="badge" style="background:var(--red);color:#fff;font-size:11px;padding:1px 6px;">${pendingCount}</span>` : ''}</button>
+      <button id="btn-eng-sync" class="btn btn-ghost btn-sm" title="Actualizar datos en tiempo real"><i class=i-refresh-cw></i> Actualizar</button>
+      <span class="user-chip"><i class=i-user-round></i>${escHtml(state.currentUser.name)}</span>
+      <button id="btn-logout" class="btn btn-ghost btn-sm" title="Cerrar sesión"><i class=i-log-out></i>Salir</button>
     </div>
   </nav>`;
 }
@@ -1288,11 +1358,11 @@ function renderKanbanBoard() {
                               (isPoolActivity(a) && a.status === 'assigned')
                             ));
   const cols = [
-    { id:'urgent',      label:'PRIORITARIA / URGENTE', emoji:'🚨', headerClass:'col-urgent',   bodyClass:'body-urgent'   },
-    { id:'assigned',    label:'ASIGNADA',               emoji:'📋', headerClass:'col-assigned',  bodyClass:'body-assigned'  },
-    { id:'pending',     label:'PENDIENTE',              emoji:'⏳', headerClass:'col-pending',   bodyClass:'body-pending'   },
-    { id:'in_progress', label:'EN PROCESO',             emoji:'🔄', headerClass:'col-progress',  bodyClass:'body-progress'  },
-    { id:'completed',   label:'FINALIZADA',             emoji:'✅', headerClass:'col-done',      bodyClass:'body-done'      },
+    { id:'urgent',      label:'Prioritaria', emoji:'<i class=i-siren></i>',          headerClass:'col-urgent',   bodyClass:'body-urgent'   },
+    { id:'assigned',    label:'Asignada',    emoji:'<i class=i-clipboard-list></i>', headerClass:'col-assigned', bodyClass:'body-assigned' },
+    { id:'pending',     label:'Pendiente',   emoji:'<i class=i-hourglass></i>',      headerClass:'col-pending',  bodyClass:'body-pending'  },
+    { id:'in_progress', label:'En proceso',  emoji:'<i class=i-loader-circle></i>',  headerClass:'col-progress', bodyClass:'body-progress' },
+    { id:'completed',   label:'Finalizada',  emoji:'<i class=i-circle-check></i>',   headerClass:'col-done',     bodyClass:'body-done'     },
   ];
   return `
   <div class="kanban-board">
@@ -1301,8 +1371,8 @@ function renderKanbanBoard() {
       return `
       <div class="kanban-col">
         <div class="kanban-col-header ${col.headerClass}">
-          <span style="font-size:12px;">${col.emoji} ${col.label}</span>
-          <span style="background:rgba(255,255,255,0.2); border-radius:999px; padding:1px 8px; font-size:12px;">${cards.length}</span>
+          <span class="col-name">${col.emoji}${col.label}</span>
+          <span class="col-count" aria-label="${cards.length} actividades">${cards.length}</span>
         </div>
         <div class="kanban-col-body ${col.bodyClass}" id="col-${col.id}"
           ondragover="event.preventDefault(); this.classList.add('drag-over');"
@@ -1324,26 +1394,26 @@ function renderActivityCard(a) {
   const isPool = isPoolActivity(a);
   return `
   <div class="activity-card${isUrg?' urgent-card':''}" draggable="true"
-    style="${isPool ? 'border:1.5px dashed #2563eb; background:#f8faff;' : ''}"
+    style="${isPool ? 'border:1.5px dashed var(--blue); background:var(--blue-tint);' : ''}"
     ondragstart="handleDragStart(event,'${a.id}')"
     ondragend="handleDragEnd(event)">
     <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:5px; gap:6px;">
-      <span style="font-size:12px; font-weight:700; line-height:1.35; color:#0f172a;">${escHtml(a.categoryName)}</span>
-      ${hasEv ? `<span title="Tiene evidencias" style="font-size:13px; flex-shrink:0;">📎</span>` : ''}
+      <span style="font-size:12px; font-weight:700; line-height:1.35; color:var(--ink);">${escHtml(a.categoryName)}</span>
+      ${hasEv ? `<span title="Tiene evidencias" style="font-size:13px; flex-shrink:0;"><i class=i-paperclip></i></span>` : ''}
     </div>
-    ${a.unit ? `<div style="font-size:12px; color:#334155; font-weight:500; margin-bottom:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(a.unit)}</div>` : ''}
-    ${a.description ? `<div style="font-size:12px; color:#64748b; margin-bottom:8px; line-height:1.4; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">${escHtml(a.description)}</div>` : ''}
+    ${a.unit ? `<div style="font-size:12px; color:var(--ink-2); font-weight:500; margin-bottom:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(a.unit)}</div>` : ''}
+    ${a.description ? `<div style="font-size:12px; color:var(--muted); margin-bottom:8px; line-height:1.4; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">${escHtml(a.description)}</div>` : ''}
     <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
-      <span class="badge" style="background:#dbeafe; color:#1d4ed8; font-size:11px;">S${a.weekNumber}</span>
-      <span class="badge" style="background:#ede9fe; color:#6d28d9; font-size:11px;">×${weight}</span>
-      ${a.timeMinutes ? `<span class="badge" style="background:#f1f5f9; color:#334155; border:1px solid #e2e8f0; font-size:11px;">⏱ ${formatMinutes(a.timeMinutes)}</span>` : ''}
-      ${isPool ? `<span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a; font-size:11px;">🌐 Disponible equipo</span>` : ''}
+      <span class="badge" style="background:var(--blue-tint); color:var(--blue); font-size:11px;">S${a.weekNumber}</span>
+      <span class="badge" style="background:var(--paper-2); color:var(--ink-2); border:1px solid var(--line); font-size:11px;">×${weight}</span>
+      ${a.timeMinutes ? `<span class="badge" style="background:var(--paper-2); color:var(--ink-2); border:1px solid var(--line); font-size:11px;"><i class=i-timer></i> ${formatMinutes(a.timeMinutes)}</span>` : ''}
+      ${isPool ? `<span class="badge" style="background:var(--amber-tint); color:var(--amber-ink); border:1px solid var(--amber-line); font-size:11px;"><i class=i-inbox></i> Disponible equipo</span>` : ''}
       ${originBadgeHtml(a)}
     </div>
-    <div style="display:flex; gap:6px; justify-content:flex-end; align-items:center; border-top:1px solid #f1f5f9; padding-top:8px; flex-wrap:wrap;">
-      ${isPool ? `<button class="btn btn-primary btn-xs" onclick="claimActivity('${a.id}')" style="margin-right:auto;">✋ Tomar actividad</button>` : ''}
-      <button class="btn btn-ghost btn-xs" onclick="openEditActivity('${a.id}')">✏️ Editar</button>
-      ${!isPool ? `<button class="btn btn-xs" style="background:#fee2e2; color:#b91c1c;" onclick="deleteActivity('${a.id}')" title="Eliminar actividad">🗑</button>` : ''}
+    <div style="display:flex; gap:6px; justify-content:flex-end; align-items:center; border-top:1px solid var(--paper-2); padding-top:8px; flex-wrap:wrap;">
+      ${isPool ? `<button class="btn btn-primary btn-xs" onclick="claimActivity('${a.id}')" style="margin-right:auto;"><i class=i-hand></i> Tomar actividad</button>` : ''}
+      <button class="btn btn-ghost btn-xs" onclick="openEditActivity('${a.id}')"><i class=i-pencil></i> Editar</button>
+      ${!isPool ? `<button class="btn btn-xs" style="background:var(--red-tint); color:var(--red-ink);" onclick="deleteActivity('${a.id}')" title="Eliminar actividad"><i class=i-trash-2></i></button>` : ''}
     </div>
   </div>`;
 }
@@ -1405,7 +1475,7 @@ function claimActivity(id) {
   };
   saveActivities(activities);
   syncFromStorage(false);
-  showToast('✓ Actividad tomada y movida a En Proceso');
+  showToast('✓ Actividad tomada y movida a En proceso');
 }
 
 function handleDrop(e, newStatus) {
@@ -1471,11 +1541,11 @@ function openActivityModal(actId) {
   const wk     = getWeekNumber(dateVal);
 
   const statusOpts = [
-    {v:'urgent',label:'🚨 Prioritaria/Urgente'},
-    {v:'assigned',label:'📋 Asignada'},
-    {v:'pending',label:'⏳ Pendiente'},
-    {v:'in_progress',label:'🔄 En Proceso'},
-    {v:'completed',label:'✅ Finalizada'},
+    {v:'urgent',label:'Prioritaria/Urgente'},
+    {v:'assigned',label:'Asignada'},
+    {v:'pending',label:'Pendiente'},
+    {v:'in_progress',label:'En proceso'},
+    {v:'completed',label:'Finalizada'},
   ];
 
   const catOpts = cats.map(c =>
@@ -1491,11 +1561,11 @@ function openActivityModal(actId) {
   <div class="modal-overlay" id="act-modal-overlay" onclick="if(event.target.id==='act-modal-overlay')closeModal()">
     <div class="modal-box" onclick="event.stopPropagation()">
       <div class="modal-header">
-        <h2 style="font-size:16px; font-weight:700; margin:0;">${act?'✏️ Editar Actividad':'➕ Nueva Actividad'}</h2>
-        <button onclick="closeModal()" style="background:none;border:none;color:var(--muted-foreground);font-size:22px;cursor:pointer;line-height:1;">×</button>
+        <h2 style="font-size:16px; font-weight:700; margin:0;">${act?'<i class=i-pencil></i> Editar actividad':'<i class=i-plus></i> Nueva actividad'}</h2>
+        <button aria-label="Cerrar" onclick="closeModal()" style="background:none;border:none;color:var(--muted-foreground);font-size:22px;cursor:pointer;line-height:1;"><i class=i-x></i></button>
       </div>
       <div class="modal-body">
-        ${isPool ? `<div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:12px; color:#1e3a8a;">🌐 Esta actividad está abierta para el equipo. Al guardar cambios se asignará automáticamente a tu nombre (<strong>${escHtml(state.currentUser.name)}</strong>).</div>` : ''}
+        ${isPool ? `<div style="background:var(--blue-tint); border:1px solid var(--blue-line); border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:12px; color:var(--blue-ink);"><i class=i-inbox></i> Esta actividad está abierta para el equipo. Al guardar cambios se asignará automáticamente a tu nombre (<strong>${escHtml(state.currentUser.name)}</strong>).</div>` : ''}
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
           <div>
             <label>Fecha *</label>
@@ -1515,7 +1585,7 @@ function openActivityModal(actId) {
           </select>
         </div>
         <div style="margin-bottom:12px;">
-          <label>Unidad / Ticket / Lugar / Validador</label>
+          <label>Unidad, ticket, lugar o validador</label>
           <input type="text" id="f-unit" value="${escHtml(act?act.unit:'')}" placeholder="Ej: TVM-034, F-2024-001, Línea 3..." style="margin-top:4px;">
         </div>
         <div style="margin-bottom:12px;">
@@ -1523,35 +1593,35 @@ function openActivityModal(actId) {
           <textarea id="f-desc" rows="2" placeholder="Describe la actividad realizada..." style="margin-top:4px; resize:vertical;">${escHtml(act?act.description:'')}</textarea>
         </div>
         <div style="margin-bottom:12px;">
-          <label>Comentarios / Observaciones</label>
+          <label>Comentarios</label>
           <textarea id="f-comments" rows="2" placeholder="Observaciones adicionales..." style="margin-top:4px; resize:vertical;">${escHtml(act?act.comments:'')}</textarea>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
           <div>
-            <label>Tiempo Invertido (min)</label>
+            <label>Tiempo invertido (min)</label>
             <input type="number" id="f-time" value="${act&&act.timeMinutes?act.timeMinutes:''}" min="0" placeholder="0" style="margin-top:4px;">
           </div>
           <div>
-            <label>Tiempo Estimado (min)</label>
+            <label>Tiempo estimado (min)</label>
             <input type="number" id="f-est" value="${act&&act.estimatedMinutes?act.estimatedMinutes:''}" min="0" placeholder="0" style="margin-top:4px;">
           </div>
         </div>
         <div>
-          <label>📎 Evidencias</label>
+          <label><i class=i-paperclip></i> Evidencias</label>
           <div id="evidence-list" style="margin-top:6px;">${renderEvidenceList()}</div>
           <div style="display:flex; gap:6px; margin-top:8px; align-items:flex-end;">
             <div style="flex:1;">
               <label style="font-size:11px;">Nombre de archivo o URL</label>
               <input type="text" id="ev-name-input" placeholder="archivo.pdf o https://..." style="margin-top:2px; font-size:12px;">
             </div>
-            <button onclick="addEvidenceFile()" class="btn btn-ghost btn-xs" style="white-space:nowrap; flex-shrink:0;">📄 Archivo</button>
-            <button onclick="addEvidenceUrl()" class="btn btn-ghost btn-xs" style="white-space:nowrap; flex-shrink:0;">🔗 URL</button>
+            <button onclick="addEvidenceFile()" class="btn btn-ghost btn-xs" style="white-space:nowrap; flex-shrink:0;"><i class=i-file></i> Archivo</button>
+            <button onclick="addEvidenceUrl()" class="btn btn-ghost btn-xs" style="white-space:nowrap; flex-shrink:0;"><i class=i-link></i> URL</button>
           </div>
         </div>
       </div>
       <div class="modal-footer">
         <button onclick="closeModal()" class="btn btn-ghost">Cancelar</button>
-        <button onclick="saveActivity('${actId||''}')" class="btn btn-primary">💾 ${act?'Guardar Cambios':'Crear Actividad'}</button>
+        <button onclick="saveActivity('${actId||''}')" class="btn btn-primary"><i class=i-save></i> ${act?'Guardar cambios':'Crear actividad'}</button>
       </div>
     </div>
   </div>`;
@@ -1569,10 +1639,10 @@ function openActivityModal(actId) {
 function renderEvidenceList() {
   const isLight = state.view === 'supervisor' || state.view === 'engineer';
   return tempEvidence.map((ev,i) => `
-    <div style="display:flex; align-items:center; gap:8px; background:${isLight?'#f8fafc':'rgba(255,255,255,0.05)'}; border:${isLight?'1px solid #e2e8f0':'none'}; border-radius:6px; padding:6px 10px; margin-top:6px;">
-      <span style="font-size:15px;">${ev.type==='url'?'🔗':'📄'}</span>
+    <div style="display:flex; align-items:center; gap:8px; background:${isLight?'var(--paper-2)':'rgba(255,255,255,0.05)'}; border:${isLight?'1px solid var(--line)':'none'}; border-radius:6px; padding:6px 10px; margin-top:6px;">
+      <span style="font-size:15px;">${ev.type==='url'?'<i class=i-link></i>':'<i class=i-file></i>'}</span>
       <span style="font-size:12px; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(ev.name)}</span>
-      <button onclick="removeEvidence(${i})" style="background:${isLight?'#fee2e2':'rgba(239,68,68,0.2)'}; border:none; color:${isLight?'#b91c1c':'#fca5a5'}; border-radius:4px; padding:2px 7px; cursor:pointer; font-size:11px; flex-shrink:0;">×</button>
+      <button aria-label="Cerrar" onclick="removeEvidence(${i})" style="background:${isLight?'var(--red-tint)':'rgba(239,68,68,0.2)'}; border:none; color:${isLight?'var(--red-ink)':'var(--red-line)'}; border-radius:4px; padding:2px 7px; cursor:pointer; font-size:11px; flex-shrink:0;"><i class=i-x></i></button>
     </div>`).join('');
 }
 
@@ -1701,25 +1771,25 @@ function renderSupervisorNav() {
   return `
   <nav class="nav-bar">
     <div style="display:flex; align-items:center; gap:12px;">
-      <img src="${MRP_LOGO_DATA_URI}" alt="MRP Technology Solutions" class="brand-logo-light" style="height:34px; width:auto; max-width:175px;">
-      <span style="font-size:12px; background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; border-radius:999px; padding:2px 10px; font-weight:700; letter-spacing:0.4px;">SUPERVISOR</span>
+      <img src="${MRP_LOGO_DATA_URI}" alt="MRP Technology Solutions" class="brand-logo-light" style="height:20px; width:auto;">
+      <span class="role-pill">Supervisión</span>
     </div>
     <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-      <button id="btn-sup-sync" class="btn btn-ghost btn-sm" title="Actualizar datos en tiempo real">🔄 Actualizar</button>
-      <button id="btn-sup-assign-top" class="btn btn-primary btn-sm">➕ Asignar Actividad</button>
-      <span style="font-size:13px; font-weight:600; color:#334155; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:5px 10px;">👑 ${escHtml(state.currentUser.name)}</span>
-      <button id="btn-logout" class="btn btn-ghost btn-sm">Salir →</button>
+      <button id="btn-sup-sync" class="btn btn-ghost btn-sm" title="Actualizar datos en tiempo real"><i class=i-refresh-cw></i> Actualizar</button>
+      <button id="btn-sup-assign-top" class="btn btn-primary btn-sm"><i class=i-plus></i> Asignar actividad</button>
+      <span class="user-chip"><i class=i-shield-check></i>${escHtml(state.currentUser.name)}</span>
+      <button id="btn-logout" class="btn btn-ghost btn-sm" title="Cerrar sesión"><i class=i-log-out></i>Salir</button>
     </div>
   </nav>`;
 }
 
 function renderSupervisorTabs() {
   const tabs = [
-    { id:'report',         label:'📊 Reporte Semanal' },
-    { id:'activities',     label:'📋 Todas las Actividades' },
-    { id:'announcements',  label:'📢 Tablero de Avisos' },
-    { id:'catalog',        label:'📂 Catálogo' },
-    { id:'users',          label:'👥 Usuarios' },
+    { id:'report',         label:'<i class=i-chart-column></i>Reporte semanal' },
+    { id:'activities',     label:'<i class=i-clipboard-list></i>Actividades' },
+    { id:'announcements',  label:'<i class=i-megaphone></i>Avisos' },
+    { id:'catalog',        label:'<i class=i-layers></i>Catálogo' },
+    { id:'users',          label:'<i class=i-users></i>Usuarios' },
   ];
   return `
   <div class="tab-bar">
@@ -1811,35 +1881,20 @@ function renderReportTab() {
   const cards = stats.map(s => {
     const pct = maxWeighted ? s.weighted/maxWeighted : 0;
     const bar = Math.round(pct*100);
-    const color = pct > 0.75 ? '#16a34a' : pct > 0.4 ? '#2563eb' : pct > 0.1 ? '#d97706' : '#64748b';
+    const crColor = s.cr>=80 ? 'var(--green)' : s.cr>=50 ? 'var(--amber)' : 'var(--red)';
     return `
-    <div class="stat-card fade-in" style="border-top:3px solid ${color};">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <span style="font-weight:700; font-size:15px; color:#0f172a;">👷 ${escHtml(s.name)}</span>
-        <span style="font-size:12px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:999px; padding:2px 8px; color:#475569; font-weight:600;">S${state.selectedWeek}/${state.selectedYear}</span>
+    <div class="stat-card fade-in">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
+        <span style="font:600 19px var(--font-sign); color:var(--ink);">${escHtml(s.name)}</span>
+        <span style="font-size:13px; color:var(--muted);">${s.count} ${s.count===1?'actividad':'actividades'}</span>
       </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
-        <div style="text-align:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 6px;">
-          <div style="font-size:22px; font-weight:800; color:${color};">${s.count}</div>
-          <div style="font-size:12px; color:#475569;">Actividades</div>
-        </div>
-        <div style="text-align:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 6px;">
-          <div style="font-size:18px; font-weight:800; color:${color};">${formatMinutes(s.totalMins)}</div>
-          <div style="font-size:12px; color:#475569;">Tiempo Total</div>
-        </div>
-        <div style="text-align:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 6px;">
-          <div style="font-size:20px; font-weight:800; color:#7c3aed;">${s.weighted}</div>
-          <div style="font-size:12px; color:#475569;">Carga Ponderada</div>
-        </div>
-        <div style="text-align:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 6px;">
-          <div style="font-size:20px; font-weight:800; color:${s.cr>=80?'#16a34a':s.cr>=50?'#d97706':'#dc2626'};">${s.cr}%</div>
-          <div style="font-size:12px; color:#475569;">Finalización</div>
-        </div>
+      <div class="metric-grid">
+        <div class="metric"><div class="v">${formatMinutes(s.totalMins)}</div><div class="k">Tiempo registrado</div></div>
+        <div class="metric"><div class="v">${s.weighted}</div><div class="k">Carga ponderada</div></div>
+        <div class="metric"><div class="v" style="color:${crColor};">${s.cr}%</div><div class="k">Finalizadas</div></div>
+        <div class="metric"><div class="v">${bar}%</div><div class="k">De la carga más alta</div></div>
       </div>
-      <div style="font-size:12px; color:#475569; display:flex; justify-content:space-between; margin-bottom:4px;">
-        <span>Carga relativa al equipo</span><span style="font-weight:700;">${bar}%</span>
-      </div>
-      <div class="progress-track"><div class="progress-fill" style="width:${bar}%; background:linear-gradient(90deg,${color},${color}cc);"></div></div>
+      <div class="progress-track" title="Carga relativa al ingeniero con más carga"><div class="progress-fill" style="width:${bar}%;"></div></div>
     </div>`;
   });
 
@@ -1848,48 +1903,48 @@ function renderReportTab() {
     <!-- Selector de semana -->
     <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:20px; flex-wrap:wrap;">
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <div style="display:flex; align-items:center; gap:8px; background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; padding:6px 12px; box-shadow:0 1px 2px rgba(15,23,42,0.04);">
-          <label style="margin:0; font-size:13px; color:#475569;">Semana:</label>
+        <div style="display:flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--line); border-radius:var(--r-md); padding:6px 12px; box-shadow:0 1px 2px rgba(15,23,42,0.04);">
+          <label style="margin:0; font-size:13px; color:var(--muted);">Semana:</label>
           <select id="sup-week-sel" style="width:72px; padding:4px 8px;">
             ${Array.from({length:53},(_,i)=>`<option value="${i+1}" ${i+1===state.selectedWeek?'selected':''}>${i+1}</option>`).join('')}
           </select>
-          <label style="margin:0; font-size:13px; color:#475569;">Año:</label>
+          <label style="margin:0; font-size:13px; color:var(--muted);">Año:</label>
           <select id="sup-year-sel" style="width:84px; padding:4px 8px;">
             ${[2025,2026,2027].map(y=>`<option value="${y}" ${y===state.selectedYear?'selected':''}>${y}</option>`).join('')}
           </select>
         </div>
-        <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:8px 14px; font-size:13px; color:#1d4ed8; font-weight:500;">
-          📅 ${wk.startFmt} → ${wk.endFmt} &nbsp;|&nbsp; <strong>${weekActs.length}</strong> actividades${openPoolWeekActs.length ? ` &nbsp;|&nbsp; <span style="color:#92400e;">🌐 <strong>${openPoolWeekActs.length}</strong> sin tomar</span>` : ''}
+        <div style="background:var(--blue-tint); border:1px solid var(--blue-line); border-radius:var(--r-md); padding:8px 14px; font-size:13px; color:var(--blue); font-weight:500;">
+          <i class=i-calendar></i> ${wk.startFmt} – ${wk.endFmt} &nbsp;|&nbsp; <strong>${weekActs.length}</strong> actividades${openPoolWeekActs.length ? ` &nbsp;|&nbsp; <span style="color:var(--amber-ink);"><i class=i-inbox></i> <strong>${openPoolWeekActs.length}</strong> sin tomar</span>` : ''}
         </div>
       </div>
     </div>
 
     <!-- A) Cards comparativas -->
-    <div style="font-size:13px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:12px;">A) Resumen Comparativo — Semana ${state.selectedWeek}</div>
+    <h3 class="section-title">Resumen por ingeniero <small>Semana ${state.selectedWeek}</small></h3>
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-bottom:28px;">
       ${cards.length ? cards.join('') : '<div class="stat-card">No hay ingenieros registrados.</div>'}
     </div>
 
     <!-- B) Tabla -->
-    <div style="font-size:13px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:12px;">B) Tabla Comparativa</div>
-    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; margin-bottom:28px; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
+    <h3 class="section-title">Comparativo del equipo</h3>
+    <div style="background:#fff; border:1px solid var(--line); border-radius:var(--r-md); overflow:hidden; margin-bottom:28px; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
       <div style="overflow-x:auto;">
       <table>
         <thead><tr>
           <th>Ingeniero</th><th>Actividades</th><th>Minutos</th><th>Horas</th>
-          <th>Carga Ponderada</th><th>Tasa Finalización</th><th>T.Prom/Actividad</th>
+          <th>Carga ponderada</th><th>Finalización</th><th>Promedio por actividad</th>
         </tr></thead>
         <tbody>
           ${stats.map(s => `<tr>
-            <td><span style="font-weight:700; color:#0f172a;">👷 ${escHtml(s.name)}</span></td>
-            <td><span class="badge" style="background:#dbeafe;color:#1d4ed8;font-size:13px;">${s.count}</span></td>
+            <td><span style="font-weight:700; color:var(--ink);">${escHtml(s.name)}</span></td>
+            <td><span class="badge" style="background:var(--blue-tint);color:var(--blue);font-size:13px;">${s.count}</span></td>
             <td>${s.totalMins} min</td>
             <td style="font-weight:600;">${(s.totalMins/60).toFixed(1)} h</td>
-            <td><span style="font-weight:700; color:#7c3aed; font-size:14px;">${s.weighted}</span></td>
+            <td><span style="font-weight:700; color:var(--ink); font-size:14px;">${s.weighted}</span></td>
             <td>
               <div style="display:flex; align-items:center; gap:8px;">
-                <div class="progress-track" style="width:64px;"><div class="progress-fill" style="width:${s.cr}%; background:${s.cr>=80?'#16a34a':s.cr>=50?'#d97706':'#dc2626'};"></div></div>
-                <span style="font-size:13px; font-weight:700; color:#0f172a;">${s.cr}%</span>
+                <div class="progress-track" style="width:64px;"><div class="progress-fill" style="width:${s.cr}%; background:${s.cr>=80?'var(--green)':s.cr>=50?'var(--amber)':'var(--red)'};"></div></div>
+                <span style="font-size:13px; font-weight:700; color:var(--ink);">${s.cr}%</span>
               </div>
             </td>
             <td>${formatMinutes(s.avgTime)}</td>
@@ -1900,53 +1955,53 @@ function renderReportTab() {
     </div>
 
     <!-- C) Mayor carga -->
-    <div style="font-size:13px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:12px;">C) Categorías Destacadas</div>
+    <h3 class="section-title">Categorías destacadas</h3>
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; margin-bottom:28px;">
-      <div class="stat-card" style="border-left:4px solid #7c3aed;">
-        <div style="font-size:12px; color:#475569; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px; font-weight:600;">Mayor tiempo invertido</div>
+      <div class="stat-card" style="border-left:4px solid var(--ink-2);">
+        <div style="font-size:12px; color:var(--muted); margin-bottom:6px; font-weight:600;">Mayor tiempo invertido</div>
         ${topByMins ? `
-        <div style="font-weight:700; font-size:14px; color:#0f172a; margin-bottom:6px; line-height:1.4;">${escHtml(topByMins[0])}</div>
-        <div style="font-size:20px; color:#7c3aed; font-weight:800;">${formatMinutes(topByMins[1])}</div>` : '<p style="color:#64748b; margin:0;">Sin datos</p>'}
+        <div style="font-weight:700; font-size:14px; color:var(--ink); margin-bottom:6px; line-height:1.4;">${escHtml(topByMins[0])}</div>
+        <div style="font-size:20px; color:var(--ink); font-weight:800;">${formatMinutes(topByMins[1])}</div>` : '<p style="color:var(--muted); margin:0;">Sin datos</p>'}
       </div>
-      <div class="stat-card" style="border-left:4px solid #2563eb;">
-        <div style="font-size:12px; color:#475569; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px; font-weight:600;">Mayor volumen de actividades</div>
+      <div class="stat-card" style="border-left:4px solid var(--blue);">
+        <div style="font-size:12px; color:var(--muted); margin-bottom:6px; font-weight:600;">Mayor volumen de actividades</div>
         ${topByCount ? `
-        <div style="font-weight:700; font-size:14px; color:#0f172a; margin-bottom:6px; line-height:1.4;">${escHtml(topByCount[0])}</div>
-        <div style="font-size:20px; color:#2563eb; font-weight:800;">${topByCount[1]} actividades</div>` : '<p style="color:#64748b; margin:0;">Sin datos</p>'}
+        <div style="font-weight:700; font-size:14px; color:var(--ink); margin-bottom:6px; line-height:1.4;">${escHtml(topByCount[0])}</div>
+        <div style="font-size:20px; color:var(--blue); font-weight:800;">${topByCount[1]} actividades</div>` : '<p style="color:var(--muted); margin:0;">Sin datos</p>'}
       </div>
     </div>
 
     <!-- D) Bar chart -->
-    <div style="font-size:13px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:12px;">D) Distribución por Categoría — Top 5 (por minutos)</div>
-    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:18px; margin-bottom:28px; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
+    <h3 class="section-title">Tiempo por categoría <small>Las 5 con más minutos</small></h3>
+    <div style="background:#fff; border:1px solid var(--line); border-radius:var(--r-md); padding:18px; margin-bottom:28px; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
       ${catArr.length ? catArr.map((c,i) => {
         const pct = Math.round(c[1]/maxCatMins*100);
-        const colors = ['#2563eb','#7c3aed','#059669','#d97706','#dc2626'];
+        const colors = ['var(--blue)','var(--bar-muted)','var(--bar-muted)','var(--bar-muted)','var(--bar-muted)'];
         return `
         <div style="margin-bottom:14px;">
           <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px;">
-            <span style="font-weight:600; color:#0f172a; max-width:70%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(c[0])}</span>
-            <span style="color:#475569; font-weight:600; flex-shrink:0; margin-left:8px;">${formatMinutes(c[1])}</span>
+            <span style="font-weight:600; color:var(--ink); max-width:70%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(c[0])}</span>
+            <span style="color:var(--muted); font-weight:600; flex-shrink:0; margin-left:8px;">${formatMinutes(c[1])}</span>
           </div>
           <div class="bar-track">
             <div class="bar-fill" style="width:${pct}%; background:${colors[i]};">${pct > 15 ? pct+'%' : ''}</div>
           </div>
         </div>`;
-      }).join('') : '<p style="color:#64748b; text-align:center; padding:20px 0; margin:0;">Sin actividades en este período</p>'}
+      }).join('') : '<p style="color:var(--muted); text-align:center; padding:20px 0; margin:0;">Sin actividades en este período</p>'}
     </div>
 
     <!-- E) Insights -->
-    <div style="font-size:13px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:12px;">E) Insights y Recomendaciones</div>
+    <h3 class="section-title">Observaciones de la semana</h3>
     <div style="margin-bottom:28px;">
-      ${insights.map(ins => `<div class="insight-card ${ins.type||''}">${ins.icon} ${escHtml(ins.text)}</div>`).join('')}
+      ${insights.map(ins => `<div class="insight-card ${ins.type||''}">${ins.icon}<span>${escHtml(ins.text)}</span></div>`).join('')}
     </div>
 
     <!-- F) Detalle -->
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
-      <div style="font-size:13px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.6px;">F) Detalle de Actividades — Semana ${state.selectedWeek}/${state.selectedYear}</div>
-      <button onclick="openSupervisorActivityModal(null)" class="btn btn-primary btn-xs">➕ Asignar en esta semana</button>
+      <h3 class="section-title" style="margin:0;">Detalle de actividades <small>Semana ${state.selectedWeek}/${state.selectedYear}</small></h3>
+      <button onclick="openSupervisorActivityModal(null)" class="btn btn-primary btn-xs"><i class=i-plus></i> Asignar en esta semana</button>
     </div>
-    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
+    <div style="background:#fff; border:1px solid var(--line); border-radius:var(--r-md); overflow:hidden; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
       <div style="overflow-x:auto;">
       <table>
         <thead><tr>
@@ -1961,18 +2016,18 @@ function renderReportTab() {
             const pool = isPoolActivity(a);
             return `<tr>
               <td style="white-space:nowrap; font-size:12px;">${fmtDate(a.date)}</td>
-              <td style="font-weight:600; white-space:nowrap;">${pool ? '<span class="badge" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;">🌐 Sin asignar (Equipo)</span>' : `👷 ${escHtml(a.engineerName)}`}</td>
+              <td style="font-weight:600; white-space:nowrap;">${pool ? '<span class="badge" style="background:var(--amber-tint);color:var(--amber-ink);border:1px solid var(--amber-line);"><i class=i-inbox></i> Sin asignar (Equipo)</span>' : `${escHtml(a.engineerName)}`}</td>
               <td style="white-space:nowrap;">${originBadgeHtml(a)}</td>
               <td style="font-size:12px; max-width:170px;">${escHtml(a.categoryName)}</td>
-              <td style="font-size:12px; color:#475569;">${escHtml(a.unit||'—')}</td>
+              <td style="font-size:12px; color:var(--muted);">${escHtml(a.unit||'—')}</td>
               <td style="white-space:nowrap;">${formatMinutes(a.timeMinutes)}</td>
-              <td><span style="color:#7c3aed; font-weight:700;">×${w}</span></td>
+              <td><span style="color:var(--ink); font-weight:700;">×${w}</span></td>
               <td style="font-weight:700;">${load}</td>
-              <td><span style="color:${statusColor(a.status, true)}; font-weight:700; font-size:12px; white-space:nowrap;">${statusLabel(a.status)}</span></td>
-              <td style="font-size:12px;">${a.evidence&&a.evidence.length?`📎${a.evidence.length}`:'-'}</td>
-              <td><button class="btn btn-ghost btn-xs" onclick="openSupervisorActivityModal('${a.id}')" title="Editar o reasignar">✏️</button></td>
+              <td>${statusPill(a.status)}</td>
+              <td style="font-size:12px;">${a.evidence&&a.evidence.length?`<i class=i-paperclip></i>${a.evidence.length}`:'-'}</td>
+              <td><button class="btn btn-ghost btn-xs" onclick="openSupervisorActivityModal('${a.id}')" title="Editar o reasignar"><i class=i-pencil></i></button></td>
             </tr>`;
-          }).join('') : `<tr><td colspan="11" style="text-align:center; padding:28px; color:#64748b;">Sin actividades para esta semana</td></tr>`}
+          }).join('') : `<tr><td colspan="11" style="text-align:center; padding:28px; color:var(--muted);">Sin actividades para esta semana</td></tr>`}
         </tbody>
       </table>
       </div>
@@ -1990,22 +2045,22 @@ function generateInsights(weekActs, stats, urgentActs, pendingActs, avgWgtd, max
     if (minS.weighted > 0) {
       const diff = Math.round((maxS.weighted - minS.weighted)/minS.weighted*100);
       if (diff > 40) {
-        insights.push({ type:'danger', icon:'⚠️', text:`Desequilibrio de carga detectado: ${maxS.name} tiene ${diff}% más carga ponderada que ${minS.name} (${maxS.weighted} vs ${minS.weighted} pts). Se recomienda redistribuir actividades para equilibrar el esfuerzo.` });
+        insights.push({ type:'danger', icon:'<i class=i-triangle-alert></i>', text:`Desequilibrio de carga detectado: ${maxS.name} tiene ${diff}% más carga ponderada que ${minS.name} (${maxS.weighted} vs ${minS.weighted} pts). Se recomienda redistribuir actividades para equilibrar el esfuerzo.` });
       } else if (diff > 20) {
-        insights.push({ type:'warn', icon:'📊', text:`Leve diferencia de carga: ${maxS.name} (${maxS.weighted} pts) supera a ${minS.name} (${minS.weighted} pts) en ${diff}%. Monitorear la tendencia en las próximas semanas.` });
+        insights.push({ type:'warn', icon:'<i class=i-chart-column></i>', text:`Leve diferencia de carga: ${maxS.name} (${maxS.weighted} pts) supera a ${minS.name} (${minS.weighted} pts) en ${diff}%. Monitorear la tendencia en las próximas semanas.` });
       } else {
-        insights.push({ type:'success', icon:'✅', text:`Distribución de carga equilibrada. La variación entre ingenieros es menor al 20%, lo que indica una asignación eficiente del equipo.` });
+        insights.push({ type:'success', icon:'<i class=i-circle-check></i>', text:`Distribución de carga equilibrada. La variación entre ingenieros es menor al 20%, lo que indica una asignación eficiente del equipo.` });
       }
     } else {
-      insights.push({ type:'', icon:'📊', text:`${maxS.name} es el único con carga registrada esta semana (${maxS.weighted} pts ponderados). Verificar que los demás ingenieros hayan registrado sus actividades.` });
+      insights.push({ type:'', icon:'<i class=i-chart-column></i>', text:`${maxS.name} es el único con carga registrada esta semana (${maxS.weighted} pts ponderados). Verificar que los demás ingenieros hayan registrado sus actividades.` });
     }
   }
 
   if (urgentActs.length > 0) {
     const names = [...new Set(urgentActs.map(a=>a.engineerName))].join(', ');
-    insights.push({ type:'danger', icon:'🚨', text:`${urgentActs.length} actividad(es) marcada(s) como PRIORITARIA/URGENTE en espera — asignadas a: ${names}. Verificar resolución inmediata; si llevan más de 24h sin atención, escalar a coordinación.` });
+    insights.push({ type:'danger', icon:'<i class=i-siren></i>', text:`${urgentActs.length} actividad(es) marcada(s) como PRIORITARIA/URGENTE en espera — asignadas a: ${names}. Verificar resolución inmediata; si llevan más de 24h sin atención, escalar a coordinación.` });
   } else {
-    insights.push({ type:'success', icon:'✅', text:`No hay actividades urgentes pendientes en esta semana. El equipo opera dentro de los parámetros normales de prioridad.` });
+    insights.push({ type:'success', icon:'<i class=i-circle-check></i>', text:`No hay actividades urgentes pendientes en esta semana. El equipo opera dentro de los parámetros normales de prioridad.` });
   }
 
   const catMap = {};
@@ -2014,39 +2069,39 @@ function generateInsights(weekActs, stats, urgentActs, pendingActs, avgWgtd, max
   if (topCat) {
     const pct = weekActs.reduce((s,a)=>s+(a.timeMinutes||0),0);
     const catPct = pct ? Math.round(topCat[1]/pct*100) : 0;
-    insights.push({ type:'', icon:'📌', text:`La categoría "${topCat[0]}" concentra el mayor tiempo invertido: ${formatMinutes(topCat[1])} (${catPct}% del total). Evaluar si este nivel de dedicación es el esperado o si puede optimizarse con procedimientos más eficientes.` });
+    insights.push({ type:'', icon:'<i class=i-pin></i>', text:`La categoría "${topCat[0]}" concentra el mayor tiempo invertido: ${formatMinutes(topCat[1])} (${catPct}% del total). Evaluar si este nivel de dedicación es el esperado o si puede optimizarse con procedimientos más eficientes.` });
   }
 
   if (pendingActs.length > 3) {
-    insights.push({ type:'warn', icon:'⏳', text:`Acumulación de ${pendingActs.length} actividades en estado PENDIENTE. Una acumulación elevada puede afectar los KPIs de la semana siguiente. Reasignar o escalar las de mayor antigüedad antes del corte.` });
+    insights.push({ type:'warn', icon:'<i class=i-hourglass></i>', text:`Acumulación de ${pendingActs.length} actividades en estado PENDIENTE. Una acumulación elevada puede afectar los KPIs de la semana siguiente. Reasignar o escalar las de mayor antigüedad antes del corte.` });
   } else if (pendingActs.length > 0) {
-    insights.push({ type:'', icon:'⏳', text:`Hay ${pendingActs.length} actividad(es) en estado Pendiente. Supervisar su transición a 'En Proceso' para mantener el flujo operativo.` });
+    insights.push({ type:'', icon:'<i class=i-hourglass></i>', text:`Hay ${pendingActs.length} actividad(es) en estado Pendiente. Supervisar su transición a 'En proceso' para mantener el flujo operativo.` });
   }
 
   const totalActs = weekActs.length;
   const doneActs  = weekActs.filter(a=>a.status==='completed').length;
   const cr = totalActs ? Math.round(doneActs/totalActs*100) : 0;
   if (cr >= 80) {
-    insights.push({ type:'success', icon:'🏆', text:`Excelente tasa de finalización del equipo: ${cr}% (${doneActs}/${totalActs} actividades concluidas). El equipo opera con alta eficiencia esta semana.` });
+    insights.push({ type:'success', icon:'<i class=i-trophy></i>', text:`Excelente tasa de finalización del equipo: ${cr}% (${doneActs}/${totalActs} actividades concluidas). El equipo opera con alta eficiencia esta semana.` });
   } else if (cr >= 50) {
-    insights.push({ type:'warn', icon:'📈', text:`Tasa de finalización del ${cr}% (${doneActs}/${totalActs}). Hay margen de mejora. Revisar actividades en proceso para acelerar su cierre antes del corte semanal (viernes 17:00 h).` });
+    insights.push({ type:'warn', icon:'<i class=i-trending-up></i>', text:`Tasa de finalización del ${cr}% (${doneActs}/${totalActs}). Hay margen de mejora. Revisar actividades en proceso para acelerar su cierre antes del corte semanal (viernes 17:00 h).` });
   } else if (totalActs > 0) {
-    insights.push({ type:'danger', icon:'📉', text:`Tasa de finalización baja: ${cr}% (${doneActs}/${totalActs} actividades). Revisar con cada ingeniero los bloqueos que impiden cerrar actividades y tomar acción correctiva de inmediato.` });
+    insights.push({ type:'danger', icon:'<i class=i-trending-down></i>', text:`Tasa de finalización baja: ${cr}% (${doneActs}/${totalActs} actividades). Revisar con cada ingeniero los bloqueos que impiden cerrar actividades y tomar acción correctiva de inmediato.` });
   }
 
   const withBoth = weekActs.filter(a=>a.timeMinutes>0 && a.estimatedMinutes>0);
   if (withBoth.length > 0) {
     const over = withBoth.filter(a=>(a.timeMinutes/a.estimatedMinutes)>1.3);
     if (over.length > 0) {
-      insights.push({ type:'warn', icon:'⏱️', text:`${over.length} actividad(es) superaron el tiempo estimado en más del 30%. Revisar si las estimaciones iniciales son adecuadas o si se requieren recursos adicionales para las categorías involucradas.` });
+      insights.push({ type:'warn', icon:'<i class=i-timer></i>', text:`${over.length} actividad(es) superaron el tiempo estimado en más del 30%. Revisar si las estimaciones iniciales son adecuadas o si se requieren recursos adicionales para las categorías involucradas.` });
     } else {
-      insights.push({ type:'success', icon:'⏱️', text:`Las actividades con tiempo registrado están dentro del rango estimado (ninguna supera +30% del estimado). Buena precisión en la planificación del equipo.` });
+      insights.push({ type:'success', icon:'<i class=i-timer></i>', text:`Las actividades con tiempo registrado están dentro del rango estimado (ninguna supera +30% del estimado). Buena precisión en la planificación del equipo.` });
     }
   }
 
   const openPoolCount = weekActs.filter(a => isPoolActivity(a)).length;
   if (openPoolCount > 0) {
-    insights.push({ type:'warn', icon:'🌐', text:`Hay ${openPoolCount} actividad(es) abierta(s) en la bandeja compartida "Asignada" sin ser tomadas todavía por un ingeniero. Dar seguimiento si requieren atención pronta.` });
+    insights.push({ type:'warn', icon:'<i class=i-inbox></i>', text:`Hay ${openPoolCount} actividad(es) abierta(s) en la bandeja compartida "Asignada" sin ser tomadas todavía por un ingeniero. Dar seguimiento si requieren atención pronta.` });
   }
 
   return insights;
@@ -2111,19 +2166,19 @@ function renderAllActivitiesTab() {
   <div class="fade-in">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
       <div>
-        <h2 style="font-size:17px; font-weight:700; margin:0 0 2px; color:#0f172a;">📋 Todas las Actividades</h2>
-        <p style="font-size:12px; color:#475569; margin:0;">Consulta global, asignación, exportación a Excel y seguimiento por ingeniero</p>
+        <h2 style="font-size:17px; font-weight:700; margin:0 0 2px; color:var(--ink);"><i class=i-clipboard-list></i> Todas las actividades</h2>
+        <p style="font-size:12px; color:var(--muted); margin:0;">Consulta global, asignación, exportación a Excel y seguimiento por ingeniero</p>
       </div>
-      <button onclick="openSupervisorActivityModal(null)" class="btn btn-primary btn-sm">➕ Asignar Nueva Actividad</button>
+      <button onclick="openSupervisorActivityModal(null)" class="btn btn-primary btn-sm"><i class=i-plus></i> Asignar nueva actividad</button>
     </div>
 
-    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; margin-bottom:16px; box-shadow:0 1px 3px rgba(15,23,42,0.04);">
+    <div style="background:#fff; border:1px solid var(--line); border-radius:var(--r-md); padding:14px 16px; margin-bottom:16px; box-shadow:0 1px 3px rgba(15,23,42,0.04);">
       <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:10px;">
         <div>
           <label>Ingeniero</label>
           <select id="f-eng" style="margin-top:4px;">
             <option value="">Todos</option>
-            <option value="__OPEN__" ${actFilter.engineer==='__OPEN__'?'selected':''}>🌐 Sin asignar (Equipo)</option>
+            <option value="__OPEN__" ${actFilter.engineer==='__OPEN__'?'selected':''}>Sin asignar (Equipo)</option>
             ${engineers.map(e=>`<option value="${e.id}" ${actFilter.engineer===e.id?'selected':''}>${escHtml(e.name)}${e.isActive===false?' (Inactivo)':''}</option>`).join('')}
           </select>
         </div>
@@ -2145,8 +2200,8 @@ function renderAllActivitiesTab() {
           <label>Origen</label>
           <select id="f-origin-fil" style="margin-top:4px;">
             <option value="">Todos</option>
-            <option value="proactive" ${actFilter.origin==='proactive'?'selected':''}>⚡ Proactivo</option>
-            <option value="supervisor" ${actFilter.origin==='supervisor'?'selected':''}>📌 Asignada por supervisor</option>
+            <option value="proactive" ${actFilter.origin==='proactive'?'selected':''}>Proactivo</option>
+            <option value="supervisor" ${actFilter.origin==='supervisor'?'selected':''}>Asignada por supervisor</option>
           </select>
         </div>
         <div>
@@ -2159,40 +2214,40 @@ function renderAllActivitiesTab() {
         </div>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <input type="text" id="f-search" placeholder="🔍 Buscar por ingeniero, categoría, unidad, descripción..." value="${escHtml(actFilter.search)}" style="flex:1; min-width:200px;">
+        <input type="text" id="f-search" placeholder="Buscar por ingeniero, categoría, unidad, descripción..." value="${escHtml(actFilter.search)}" style="flex:1; min-width:200px;">
         <button id="btn-filter" class="btn btn-primary btn-sm">Filtrar</button>
-        <button id="btn-clear-filter" class="btn btn-ghost btn-sm">✕ Limpiar</button>
-        <button id="btn-export-excel" class="btn btn-sm" style="background:#16a34a; color:#ffffff;" title="Descargar sábana filtrada en formato Excel (.xlsx)">📥 Exportar Excel</button>
+        <button aria-label="Cerrar" id="btn-clear-filter" class="btn btn-ghost btn-sm"><i class=i-x></i> Limpiar</button>
+        <button id="btn-export-excel" class="btn btn-sm" style="background:var(--green); color:#fff;" title="Descargar sábana filtrada en formato Excel (.xlsx)"><i class=i-download></i> Exportar Excel</button>
       </div>
     </div>
 
-    <div style="font-size:13px; color:#475569; margin-bottom:10px;">
-      <strong style="color:#0f172a;">${acts.length}</strong> actividad(es) encontrada(s)
+    <div style="font-size:13px; color:var(--muted); margin-bottom:10px;">
+      <strong style="color:var(--ink);">${acts.length}</strong> actividad(es) encontrada(s)
     </div>
-    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
+    <div style="background:#fff; border:1px solid var(--line); border-radius:var(--r-md); overflow:hidden; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
       <div style="overflow-x:auto;">
       <table>
         <thead><tr>
           <th>Fecha</th><th>Semana</th><th>Ingeniero</th><th>Origen</th><th>Categoría</th>
-          <th>Unidad</th><th>Descripción</th><th>Tiempo</th><th>Estado</th><th>📎</th><th>Acciones</th>
+          <th>Unidad</th><th>Descripción</th><th>Tiempo</th><th>Estado</th><th><i class=i-paperclip></i></th><th>Acciones</th>
         </tr></thead>
         <tbody>
           ${acts.length ? acts.map(a=>`<tr>
             <td style="white-space:nowrap; font-size:12px;">${fmtDate(a.date)}</td>
-            <td><span class="badge" style="background:#dbeafe;color:#1d4ed8;">S${a.weekNumber}</span></td>
-            <td style="font-weight:600; white-space:nowrap;">${isPoolActivity(a) ? '<span class="badge" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;">🌐 Sin asignar (Equipo)</span>' : `👷 ${escHtml(a.engineerName)}`}</td>
+            <td><span class="badge" style="background:var(--blue-tint);color:var(--blue);">S${a.weekNumber}</span></td>
+            <td style="font-weight:600; white-space:nowrap;">${isPoolActivity(a) ? '<span class="badge" style="background:var(--amber-tint);color:var(--amber-ink);border:1px solid var(--amber-line);"><i class=i-inbox></i> Sin asignar (Equipo)</span>' : `${escHtml(a.engineerName)}`}</td>
             <td style="white-space:nowrap;">${originBadgeHtml(a)}</td>
             <td style="font-size:12px; max-width:150px;">${escHtml(a.categoryName)}</td>
-            <td style="font-size:12px; color:#475569; max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(a.unit||'—')}</td>
-            <td style="font-size:12px; color:#475569; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(a.description||'—')}</td>
+            <td style="font-size:12px; color:var(--muted); max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(a.unit||'—')}</td>
+            <td style="font-size:12px; color:var(--muted); max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(a.description||'—')}</td>
             <td style="white-space:nowrap;">${formatMinutes(a.timeMinutes)}</td>
-            <td><span style="color:${statusColor(a.status, true)};font-weight:700;font-size:12px;white-space:nowrap;">${statusLabel(a.status)}</span></td>
-            <td style="font-size:12px;">${a.evidence&&a.evidence.length?`📎${a.evidence.length}`:'-'}</td>
+            <td>${statusPill(a.status)}</td>
+            <td style="font-size:12px;">${a.evidence&&a.evidence.length?`<i class=i-paperclip></i>${a.evidence.length}`:'-'}</td>
             <td style="white-space:nowrap;">
-              <button class="btn btn-ghost btn-xs" onclick="openSupervisorActivityModal('${a.id}')">✏️ Editar</button>
-              <button class="btn btn-xs" style="background:#fee2e2;color:#b91c1c;margin-left:4px;" onclick="deleteSupervisorActivity('${a.id}')">🗑</button>
+              <button class="btn btn-ghost btn-xs" onclick="openSupervisorActivityModal('${a.id}')"><i class=i-pencil></i> Editar</button>
+              <button class="btn btn-xs" style="background:var(--red-tint);color:var(--red-ink);margin-left:4px;" onclick="deleteSupervisorActivity('${a.id}')"><i class=i-trash-2></i></button>
             </td>
-          </tr>`).join('') : `<tr><td colspan="11" style="text-align:center;padding:28px;color:#64748b;">Sin resultados para los filtros aplicados</td></tr>`}
+          </tr>`).join('') : `<tr><td colspan="11" style="text-align:center;padding:28px;color:var(--muted);">Sin resultados para los filtros aplicados</td></tr>`}
         </tbody>
       </table>
       </div>
@@ -2439,20 +2494,20 @@ function buildXlsxBytes(sheets) {
 function buildExportSheetsData(acts) {
   const cats = getCategories();
 
-  // Hoja 1: Sábana Consolidada
+  // Hoja 1: Sábana consolidada
   const h1 = [
     'Fecha',
     'Semana',
     'Ingeniero',
     'Origen',
-    'Categoría de Actividad',
-    'Unidad / Ticket / Lugar / Validador',
+    'Categoría de actividad',
+    'Unidad, ticket, lugar o validador',
     'Descripción / Detalle',
     'Comentarios',
     'Estado',
-    'Tiempo Invertido (Minutos)',
-    'Factor Peso',
-    'Carga Ponderada',
+    'Tiempo invertido (Minutos)',
+    'Factor de peso',
+    'Carga ponderada',
     'Evidencia'
   ];
 
@@ -2495,17 +2550,17 @@ function buildExportSheetsData(acts) {
     return Math.min(Math.max(maxLen + 4, 12), 46);
   });
 
-  // Hoja 2: Resumen por Ingeniero (incluye desglose Proactivas vs Asignadas por Supervisor)
+  // Hoja 2: Resumen por ingeniero (incluye desglose Proactivas vs Asignadas por supervisor)
   const h2 = [
     'Ingeniero',
-    'Total Actividades',
+    'Total de actividades',
     'Proactivas',
-    'Asignadas por Supervisor',
+    'Asignadas por supervisor',
     'Finalizadas',
-    'Tasa Finalización (%)',
-    'Minutos Totales',
-    'Horas Totales',
-    'Carga Ponderada Total',
+    'Finalización (%)',
+    'Minutos totales',
+    'Horas totales',
+    'Carga ponderada Total',
     'Promedio Min / Actividad'
   ];
 
@@ -2565,8 +2620,8 @@ function buildExportSheetsData(acts) {
   });
 
   return [
-    { name: 'Sábana Consolidada', rows: rows1, colWidths: colWidths1, totalRowIndex: -1 },
-    { name: 'Resumen por Ingeniero', rows: rows2, colWidths: colWidths2, totalRowIndex }
+    { name: 'Sábana consolidada', rows: rows1, colWidths: colWidths1, totalRowIndex: -1 },
+    { name: 'Resumen por ingeniero', rows: rows2, colWidths: colWidths2, totalRowIndex }
   ];
 }
 
@@ -2629,18 +2684,18 @@ function openSupervisorActivityModal(actId) {
   const wk = getWeekNumber(dateVal);
 
   const statusOpts = [
-    {v:'assigned',    label:'📋 Asignada'},
-    {v:'urgent',      label:'🚨 Prioritaria / Urgente'},
-    {v:'pending',     label:'⏳ Pendiente'},
-    {v:'in_progress', label:'🔄 En Proceso'},
-    {v:'completed',   label:'✅ Finalizada'},
+    {v:'assigned',    label:'Asignada'},
+    {v:'urgent',      label:'Prioritaria / Urgente'},
+    {v:'pending',     label:'Pendiente'},
+    {v:'in_progress', label:'En proceso'},
+    {v:'completed',   label:'Finalizada'},
   ];
 
   const isActPool = act ? isPoolActivity(act) : false;
   const engOptsHtml =
-    `<option value="__OPEN__" ${isActPool ? 'selected' : ''}>🌐 Disponible para el equipo (Sin asignar — bandeja compartida)</option>` +
+    `<option value="__OPEN__" ${isActPool ? 'selected' : ''}>Disponible para el equipo (Sin asignar — bandeja compartida)</option>` +
     activeEngineers.map(e =>
-      `<option value="${e.id}" ${act && !isActPool && act.engineerId===e.id ? 'selected' : ''}>👷 ${escHtml(e.name)}${e.isActive===false?' (Inactivo)':''}</option>`
+      `<option value="${e.id}" ${act && !isActPool && act.engineerId===e.id ? 'selected' : ''}>${escHtml(e.name)}${e.isActive===false?' (Inactivo)':''}</option>`
     ).join('');
 
   const catOptsHtml = cats.map(c =>
@@ -2655,25 +2710,25 @@ function openSupervisorActivityModal(actId) {
   <div class="modal-overlay" id="sup-act-modal-overlay" onclick="if(event.target.id==='sup-act-modal-overlay')closeSupModal()">
     <div class="modal-box" onclick="event.stopPropagation()">
       <div class="modal-header">
-        <h2 style="font-size:16px; font-weight:700; margin:0; color:#0f172a;">${act ? '✏️ Editar / Reasignar Actividad' : '📌 Asignar Nueva Actividad'}</h2>
-        <button onclick="closeSupModal()" style="background:none;border:none;color:#64748b;font-size:22px;cursor:pointer;line-height:1;">×</button>
+        <h2 style="font-size:16px; font-weight:700; margin:0; color:var(--ink);">${act ? '<i class=i-pencil></i> Editar o reasignar actividad' : '<i class=i-pin></i> Asignar nueva actividad'}</h2>
+        <button aria-label="Cerrar" onclick="closeSupModal()" style="background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;line-height:1;"><i class=i-x></i></button>
       </div>
       <div class="modal-body">
-        ${act ? `<div style="margin-bottom:12px; display:flex; align-items:center; gap:8px;"><span style="font-size:12px; color:#475569; font-weight:600;">Origen:</span>${originBadgeHtml(act)}</div>` : ''}
+        ${act ? `<div style="margin-bottom:12px; display:flex; align-items:center; gap:8px;"><span style="font-size:12px; color:var(--muted); font-weight:600;">Origen:</span>${originBadgeHtml(act)}</div>` : ''}
         <div style="margin-bottom:12px;">
           <label>Ingeniero / Bandeja de Asignación *</label>
           <select id="sup-f-eng" style="margin-top:4px;">
             ${engOptsHtml}
           </select>
-          <div id="sup-pool-hint" style="display:${isActPool||!act?'block':'none'}; font-size:12px; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:6px 10px; margin-top:6px;">
-            🌐 Al publicar sin ingeniero específico, aparecerá en <strong>Asignada</strong> para todo el equipo. Cuando el primer ingeniero la tome o mueva de columna, desaparecerá de los demás tableros.
+          <div id="sup-pool-hint" style="display:${isActPool||!act?'block':'none'}; font-size:12px; color:var(--blue); background:var(--blue-tint); border:1px solid var(--blue-line); border-radius:6px; padding:6px 10px; margin-top:6px;">
+            <i class=i-inbox></i> Al publicar sin ingeniero específico, aparecerá en <strong>Asignada</strong> para todo el equipo. Cuando el primer ingeniero la tome o mueva de columna, desaparecerá de los demás tableros.
           </div>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
           <div>
             <label>Fecha *</label>
             <input type="date" id="sup-f-date" value="${dateVal}" style="margin-top:4px;">
-            <div style="font-size:12px; color:#2563eb; font-weight:600; margin-top:4px;" id="sup-week-display">Semana ${wk.week} de ${wk.year}</div>
+            <div style="font-size:12px; color:var(--blue); font-weight:600; margin-top:4px;" id="sup-week-display">Semana ${wk.week} de ${wk.year}</div>
           </div>
           <div>
             <label>Estado Inicial *</label>
@@ -2688,11 +2743,11 @@ function openSupervisorActivityModal(actId) {
           </select>
         </div>
         <div style="margin-bottom:12px;">
-          <label>Unidad / Ticket / Lugar / Validador</label>
+          <label>Unidad, ticket, lugar o validador</label>
           <input type="text" id="sup-f-unit" value="${escHtml(act?act.unit:'')}" placeholder="Ej: TVM-034, F-2026-102, Línea 3..." style="margin-top:4px;">
         </div>
         <div style="margin-bottom:12px;">
-          <label>Descripción de la Actividad</label>
+          <label>Descripción de la actividad</label>
           <textarea id="sup-f-desc" rows="2" placeholder="Detalle o instrucciones de la actividad asignada..." style="margin-top:4px; resize:vertical;">${escHtml(act?act.description:'')}</textarea>
         </div>
         <div style="margin-bottom:12px;">
@@ -2701,30 +2756,30 @@ function openSupervisorActivityModal(actId) {
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
           <div>
-            <label>Tiempo Invertido (min)</label>
+            <label>Tiempo invertido (min)</label>
             <input type="number" id="sup-f-time" value="${act&&act.timeMinutes?act.timeMinutes:0}" min="0" placeholder="0" style="margin-top:4px;">
           </div>
           <div>
-            <label>Tiempo Estimado (min)</label>
+            <label>Tiempo estimado (min)</label>
             <input type="number" id="sup-f-est" value="${act&&act.estimatedMinutes?act.estimatedMinutes:''}" min="0" placeholder="Ej: 60" style="margin-top:4px;">
           </div>
         </div>
         <div>
-          <label>📎 Evidencias / Respaldo (opcional)</label>
+          <label><i class=i-paperclip></i> Evidencias / Respaldo (opcional)</label>
           <div id="evidence-list" style="margin-top:6px;">${renderEvidenceList()}</div>
           <div style="display:flex; gap:6px; margin-top:8px; align-items:flex-end;">
             <div style="flex:1;">
               <label style="font-size:11px;">Nombre de archivo o URL</label>
               <input type="text" id="ev-name-input" placeholder="orden_trabajo.pdf o https://..." style="margin-top:2px; font-size:12px;">
             </div>
-            <button onclick="addEvidenceFile()" class="btn btn-ghost btn-xs" style="white-space:nowrap; flex-shrink:0;">📄 Archivo</button>
-            <button onclick="addEvidenceUrl()" class="btn btn-ghost btn-xs" style="white-space:nowrap; flex-shrink:0;">🔗 URL</button>
+            <button onclick="addEvidenceFile()" class="btn btn-ghost btn-xs" style="white-space:nowrap; flex-shrink:0;"><i class=i-file></i> Archivo</button>
+            <button onclick="addEvidenceUrl()" class="btn btn-ghost btn-xs" style="white-space:nowrap; flex-shrink:0;"><i class=i-link></i> URL</button>
           </div>
         </div>
       </div>
       <div class="modal-footer">
         <button onclick="closeSupModal()" class="btn btn-ghost">Cancelar</button>
-        <button onclick="saveSupervisorActivity('${actId||''}')" class="btn btn-primary">💾 ${act ? 'Guardar Cambios' : 'Asignar Actividad'}</button>
+        <button onclick="saveSupervisorActivity('${actId||''}')" class="btn btn-primary"><i class=i-save></i> ${act ? 'Guardar cambios' : 'Asignar actividad'}</button>
       </div>
     </div>
   </div>`;
@@ -2867,10 +2922,10 @@ function renderAnnouncementsTab() {
   <div class="fade-in">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:10px;">
       <div>
-        <h2 style="font-size:17px; font-weight:700; margin:0 0 2px; color:#0f172a;">📢 Tablero de Avisos</h2>
-        <p style="font-size:12px; color:#475569; margin:0;">${announcements.filter(a=>a.isActive).length} activos de ${announcements.length} totales · Seguimiento de lectura por ingeniero</p>
+        <h2 style="font-size:17px; font-weight:700; margin:0 0 2px; color:var(--ink);"><i class=i-megaphone></i> Tablero de avisos</h2>
+        <p style="font-size:12px; color:var(--muted); margin:0;">${announcements.filter(a=>a.isActive).length} activos de ${announcements.length} totales · Seguimiento de lectura por ingeniero</p>
       </div>
-      <button id="btn-add-ann" class="btn btn-primary btn-sm">➕ Nuevo Aviso</button>
+      <button id="btn-add-ann" class="btn btn-primary btn-sm"><i class=i-plus></i> Nuevo aviso</button>
     </div>
     <div>
       ${announcements.length ? announcements.map(a => {
@@ -2881,55 +2936,55 @@ function renderAnnouncementsTab() {
         const totalTarget = Math.max(activeEngineers.length, ackCount);
 
         return `
-      <div class="${typeBadge(a.type)}" style="border-radius:12px; padding:14px 16px; margin-bottom:12px;">
+      <div class="${typeBadge(a.type)}" style="border-radius:var(--r-md); padding:14px 16px; margin-bottom:12px;">
         <div style="display:flex; align-items:flex-start; gap:12px;">
           <span style="font-size:22px; flex-shrink:0; margin-top:2px;">${typeIcon(a.type)}</span>
           <div style="flex:1; min-width:0;">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-              <span style="font-weight:700; font-size:14px; color:#0f172a;">${escHtml(a.title)}</span>
-              <span style="font-size:11px; background:#ffffff; border:1px solid #cbd5e1; color:#334155; padding:2px 8px; border-radius:999px; flex-shrink:0; font-weight:600;">${typeLabel(a.type)}</span>
-              <span style="font-size:12px; color:#475569;">Por ${escHtml(a.authorName)} · ${new Date(a.createdAt).toLocaleDateString('es-MX')}</span>
-              <span style="margin-left:auto; font-size:12px; padding:2px 10px; border-radius:999px; font-weight:600; flex-shrink:0; ${a.isActive?'background:#dcfce7;color:#166534;border:1px solid #bbf7d0;':'background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;'}">
-                ${a.isActive?'✓ Activo':'✕ Inactivo'}
+              <span style="font-weight:700; font-size:14px; color:var(--ink);">${escHtml(a.title)}</span>
+              <span style="font-size:11px; background:#fff; border:1px solid var(--line); color:var(--ink-2); padding:2px 8px; border-radius:var(--r-sm); flex-shrink:0; font-weight:600;">${typeLabel(a.type)}</span>
+              <span style="font-size:12px; color:var(--muted);">Por ${escHtml(a.authorName)} · ${new Date(a.createdAt).toLocaleDateString('es-MX')}</span>
+              <span style="margin-left:auto; font-size:12px; padding:2px 10px; border-radius:var(--r-sm); font-weight:600; flex-shrink:0; ${a.isActive?'background:var(--green-tint);color:var(--green-ink);border:1px solid var(--green-line);':'background:var(--paper-2);color:var(--muted);border:1px solid var(--line);'}">
+                ${a.isActive?'<i class=i-check></i> Activo':'<i class=i-x></i> Inactivo'}
               </span>
             </div>
-            <p style="font-size:13px; color:#1e293b; margin:0 0 10px; line-height:1.6;">${escHtml(a.content)}</p>
+            <p style="font-size:13px; color:var(--ink-2); margin:0 0 10px; line-height:1.6;">${escHtml(a.content)}</p>
 
             <!-- Registro de Enterados / Pendientes -->
-            <div style="background:rgba(255,255,255,0.85); border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:10px;">
+            <div style="background:rgba(255,255,255,0.85); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:10px;">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-                <span style="font-size:12px; font-weight:700; color:#334155;">📋 Confirmación de lectura ("Enterado"): ${ackCount} / ${totalTarget}</span>
-                ${ackCount > 0 ? `<button class="btn btn-xs" style="background:#f8fafc;border:1px solid #cbd5e1;color:#334155;" onclick="resetAnnouncementAcks('${a.id}')" title="Volver a solicitar Enterado a todos los ingenieros">🔄 Solicitar reconfirmación</button>` : ''}
+                <span style="font-size:12px; font-weight:700; color:var(--ink-2);"><i class=i-clipboard-list></i> Confirmación de lectura ("Enterado"): ${ackCount} / ${totalTarget}</span>
+                ${ackCount > 0 ? `<button class="btn btn-xs" style="background:var(--paper-2);border:1px solid var(--line);color:var(--ink-2);" onclick="resetAnnouncementAcks('${a.id}')" title="Volver a solicitar Enterado a todos los ingenieros"><i class=i-refresh-cw></i> Solicitar reconfirmación</button>` : ''}
               </div>
               <div style="display:flex; flex-direction:column; gap:5px; font-size:12px;">
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <span style="font-weight:600; color:#166534;">Enterados:</span>
+                  <span style="font-weight:600; color:var(--green-ink);">Enterados:</span>
                   ${ackedEntries.length
                     ? ackedEntries.map(([uid, info]) => {
                         const usr = getUsers().find(u => u.id === uid);
                         const uname = info.name || (usr ? usr.name : uid);
-                        return `<span class="badge" style="background:#dcfce7; color:#166534; border:1px solid #bbf7d0; font-size:11px;">✓ ${escHtml(uname)} · ${fmtDateTime(info.at)}</span>`;
+                        return `<span class="badge" style="background:var(--green-tint); color:var(--green-ink); border:1px solid var(--green-line); font-size:11px;"><i class=i-check></i> ${escHtml(uname)} · ${fmtDateTime(info.at)}</span>`;
                       }).join('')
-                    : '<span style="color:#64748b;">Ninguno aún</span>'}
+                    : '<span style="color:var(--muted);">Ninguno aún</span>'}
                 </div>
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <span style="font-weight:600; color:#92400e;">Pendientes:</span>
+                  <span style="font-weight:600; color:var(--amber-ink);">Pendientes:</span>
                   ${pendingEngineers.length
-                    ? pendingEngineers.map(e => `<span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a; font-size:11px;">⏳ ${escHtml(e.name)}</span>`).join('')
-                    : '<span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:11px;">Todos confirmaron</span>'}
+                    ? pendingEngineers.map(e => `<span class="badge" style="background:var(--amber-tint); color:var(--amber-ink); border:1px solid var(--amber-line); font-size:11px;"><i class=i-hourglass></i> ${escHtml(e.name)}</span>`).join('')
+                    : '<span class="badge" style="background:var(--blue-tint); color:var(--blue); border:1px solid var(--blue-line); font-size:11px;">Todos confirmaron</span>'}
                 </div>
               </div>
             </div>
 
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="btn btn-ghost btn-xs" onclick="editAnnouncement('${a.id}')">✏️ Editar</button>
-              <button class="btn btn-xs" style="background:#dbeafe;color:#1d4ed8;" onclick="toggleAnnouncement('${a.id}')">${a.isActive?'⏸ Desactivar':'▶ Activar'}</button>
-              <button class="btn btn-xs" style="background:#fee2e2;color:#b91c1c;" onclick="deleteAnnouncement('${a.id}')">🗑 Eliminar</button>
+              <button class="btn btn-ghost btn-xs" onclick="editAnnouncement('${a.id}')"><i class=i-pencil></i> Editar</button>
+              <button class="btn btn-xs" style="background:var(--blue-tint);color:var(--blue);" onclick="toggleAnnouncement('${a.id}')">${a.isActive?'<i class=i-pause></i> Desactivar':'<i class=i-play></i> Activar'}</button>
+              <button class="btn btn-xs" style="background:var(--red-tint);color:var(--red-ink);" onclick="deleteAnnouncement('${a.id}')"><i class=i-trash-2></i> Eliminar</button>
             </div>
           </div>
         </div>
       </div>`;
-      }).join('') : `<div style="text-align:center;padding:48px;color:#64748b;"><div style="font-size:36px;margin-bottom:10px;">📭</div><p>No hay avisos registrados</p></div>`}
+      }).join('') : `<div style="text-align:center;padding:48px;color:var(--muted);"><div style="font-size:36px;margin-bottom:10px;"><i class=i-inbox></i></div><p>No hay avisos registrados</p></div>`}
     </div>
   </div>`;
 }
@@ -2946,8 +3001,8 @@ function openAnnouncementForm(annId) {
   <div class="modal-overlay" id="ann-form-overlay" onclick="if(event.target.id==='ann-form-overlay')closeSupModal()">
     <div class="modal-box" onclick="event.stopPropagation()">
       <div class="modal-header">
-        <h2 style="font-size:16px;font-weight:700;margin:0;color:#0f172a;">${ann?'✏️ Editar Aviso':'➕ Nuevo Aviso'}</h2>
-        <button onclick="closeSupModal()" style="background:none;border:none;color:#64748b;font-size:22px;cursor:pointer;">×</button>
+        <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--ink);">${ann?'<i class=i-pencil></i> Editar aviso':'<i class=i-plus></i> Nuevo aviso'}</h2>
+        <button aria-label="Cerrar" onclick="closeSupModal()" style="background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;"><i class=i-x></i></button>
       </div>
       <div class="modal-body">
         <div style="margin-bottom:14px;">
@@ -2965,14 +3020,14 @@ function openAnnouncementForm(annId) {
           <textarea id="ann-content" rows="4" placeholder="Escribe el mensaje del aviso..." style="margin-top:4px; resize:vertical;">${escHtml(ann?ann.content:'')}</textarea>
         </div>
         ${ann ? `
-        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 12px; color:#92400e; font-size:13px;">
-          <input type="checkbox" id="ann-reack" style="width:16px; height:16px; margin:0; accent-color:#2563eb;">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; background:var(--amber-tint); border:1px solid var(--amber-line); border-radius:8px; padding:10px 12px; color:var(--amber-ink); font-size:13px;">
+          <input type="checkbox" id="ann-reack" style="width:16px; height:16px; margin:0; accent-color:var(--blue);">
           <span>Solicitar nuevamente confirmación de "Enterado" a todos los ingenieros (reiniciar confirmaciones)</span>
         </label>` : ''}
       </div>
       <div class="modal-footer">
         <button onclick="closeSupModal()" class="btn btn-ghost">Cancelar</button>
-        <button onclick="saveAnnouncement('${annId||''}')" class="btn btn-primary">💾 ${ann?'Guardar':'Publicar'}</button>
+        <button onclick="saveAnnouncement('${annId||''}')" class="btn btn-primary"><i class=i-save></i> ${ann?'Guardar':'Publicar'}</button>
       </div>
     </div>
   </div>`;
@@ -3056,26 +3111,26 @@ function renderCatalogTab() {
   <div class="fade-in">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:10px;">
       <div>
-        <h2 style="font-size:17px; font-weight:700; margin:0 0 2px; color:#0f172a;">📂 Catálogo de Actividades</h2>
-        <p style="font-size:12px; color:#475569; margin:0;">${cats.length} categorías cerradas registradas</p>
+        <h2 style="font-size:17px; font-weight:700; margin:0 0 2px; color:var(--ink);"><i class=i-layers></i> Catálogo de actividades</h2>
+        <p style="font-size:12px; color:var(--muted); margin:0;">${cats.length} categorías cerradas registradas</p>
       </div>
-      <button id="btn-add-cat" class="btn btn-primary btn-sm">➕ Nueva Categoría</button>
+      <button id="btn-add-cat" class="btn btn-primary btn-sm"><i class=i-plus></i> Nueva categoría</button>
     </div>
-    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
+    <div style="background:#fff; border:1px solid var(--line); border-radius:var(--r-md); overflow:hidden; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
       <div style="overflow-x:auto;">
       <table>
         <thead><tr>
-          <th>#</th><th>Nombre de la Categoría</th><th>Factor Peso</th><th>Evidencia Esperada</th><th>Acción</th>
+          <th>#</th><th>Nombre de la categoría</th><th>Factor de peso</th><th>Evidencia esperada</th><th>Acción</th>
         </tr></thead>
         <tbody>
           ${cats.map((c,i) => `<tr>
-            <td style="color:#64748b; font-size:12px; width:36px;">${i+1}</td>
-            <td style="font-weight:600; color:#0f172a;">${escHtml(c.name)}</td>
+            <td style="color:var(--muted); font-size:12px; width:36px;">${i+1}</td>
+            <td style="font-weight:600; color:var(--ink);">${escHtml(c.name)}</td>
             <td>
-              <span style="background:#ede9fe; color:#6d28d9; border-radius:999px; padding:3px 12px; font-weight:700; font-size:13px;">×${c.weight}</span>
+              <span style="background:var(--teal-tint); color:var(--ink); border-radius:var(--r-sm); padding:3px 12px; font-weight:700; font-size:13px;">×${c.weight}</span>
             </td>
-            <td style="font-size:12px; color:#475569;">${escHtml(c.evidence)}</td>
-            <td><button class="btn btn-ghost btn-xs" onclick="editCategory('${c.id}')">✏️ Editar</button></td>
+            <td style="font-size:12px; color:var(--muted);">${escHtml(c.evidence)}</td>
+            <td><button class="btn btn-ghost btn-xs" onclick="editCategory('${c.id}')"><i class=i-pencil></i> Editar</button></td>
           </tr>`).join('')}
         </tbody>
       </table>
@@ -3096,27 +3151,27 @@ function openCategoryForm(catId) {
   <div class="modal-overlay" id="cat-form-overlay" onclick="if(event.target.id==='cat-form-overlay')closeSupModal()">
     <div class="modal-box" style="max-width:440px;" onclick="event.stopPropagation()">
       <div class="modal-header">
-        <h2 style="font-size:16px;font-weight:700;margin:0;color:#0f172a;">${cat?'✏️ Editar Categoría':'➕ Nueva Categoría'}</h2>
-        <button onclick="closeSupModal()" style="background:none;border:none;color:#64748b;font-size:22px;cursor:pointer;">×</button>
+        <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--ink);">${cat?'<i class=i-pencil></i> Editar categoría':'<i class=i-plus></i> Nueva categoría'}</h2>
+        <button aria-label="Cerrar" onclick="closeSupModal()" style="background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;"><i class=i-x></i></button>
       </div>
       <div class="modal-body">
         <div style="margin-bottom:14px;">
-          <label>Nombre de la Categoría *</label>
+          <label>Nombre de la categoría *</label>
           <input type="text" id="cat-name" value="${escHtml(cat?cat.name:'')}" placeholder="Ej: REVISION DASHBOARD" style="margin-top:4px; text-transform:uppercase;">
         </div>
         <div style="margin-bottom:14px;">
-          <label>Factor de Peso (0.5 – 5.0) *</label>
+          <label>Factor de peso (0.5 – 5.0) *</label>
           <input type="number" id="cat-weight" value="${cat?cat.weight:1.0}" min="0.5" max="5.0" step="0.5" style="margin-top:4px;">
-          <div style="font-size:12px; color:#64748b; margin-top:4px;">1.0 = Baja complejidad · 3.0 = Alta complejidad</div>
+          <div style="font-size:12px; color:var(--muted); margin-top:4px;">1.0 = Baja complejidad · 3.0 = Alta complejidad</div>
         </div>
         <div style="margin-bottom:14px;">
-          <label>Evidencia Esperada</label>
+          <label>Evidencia esperada</label>
           <input type="text" id="cat-evidence" value="${escHtml(cat?cat.evidence:'')}" placeholder="Ej: Captura de pantalla del dashboard" style="margin-top:4px;">
         </div>
       </div>
       <div class="modal-footer">
         <button onclick="closeSupModal()" class="btn btn-ghost">Cancelar</button>
-        <button onclick="saveCategory('${catId||''}')" class="btn btn-primary">💾 ${cat?'Guardar':'Crear'}</button>
+        <button onclick="saveCategory('${catId||''}')" class="btn btn-primary"><i class=i-save></i> ${cat?'Guardar':'Crear'}</button>
       </div>
     </div>
   </div>`;
@@ -3166,15 +3221,15 @@ function renderUsersTab() {
   <div class="fade-in">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:10px;">
       <div>
-        <h2 style="font-size:17px; font-weight:700; margin:0 0 2px; color:#0f172a;">👥 Gestión de Usuarios y Accesos</h2>
-        <p style="font-size:12px; color:#475569; margin:0;">
+        <h2 style="font-size:17px; font-weight:700; margin:0 0 2px; color:var(--ink);"><i class=i-users></i> Usuarios y accesos</h2>
+        <p style="font-size:12px; color:var(--muted); margin:0;">
           ${users.length} cuentas registradas · ${activeCount} activas · ${engCount} ingenieros · ${supCount} supervisor(es)
         </p>
       </div>
-      <button id="btn-add-user" class="btn btn-primary btn-sm">➕ Nuevo Usuario</button>
+      <button id="btn-add-user" class="btn btn-primary btn-sm"><i class=i-plus></i> Nuevo usuario</button>
     </div>
 
-    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
+    <div style="background:#fff; border:1px solid var(--line); border-radius:var(--r-md); overflow:hidden; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
       <div style="overflow-x:auto;">
       <table>
         <thead><tr>
@@ -3187,29 +3242,29 @@ function renderUsersTab() {
             const userActs = acts.filter(a => a.engineerId === u.id).length;
             return `<tr>
               <td>
-                <span style="font-weight:700; color:#0f172a;">${u.role==='supervisor'?'👑':'👷'} ${escHtml(u.name)}</span>
-                ${isSelf ? '<span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; margin-left:6px; font-size:11px;">Sesión actual</span>' : ''}
+                <span style="font-weight:700; color:var(--ink);">${u.role==='supervisor'?'<i class=i-shield-check></i>':'<i class=i-hard-hat></i>'} ${escHtml(u.name)}</span>
+                ${isSelf ? '<span class="badge" style="background:var(--blue-tint); color:var(--blue); border:1px solid var(--blue-line); margin-left:6px; font-size:11px;">Sesión actual</span>' : ''}
               </td>
               <td>
-                <code style="background:#f1f5f9; border:1px solid #e2e8f0; padding:2px 8px; border-radius:6px; font-size:12px; color:#334155;">${escHtml(u.username)}</code>
+                <code style="background:var(--paper-2); border:1px solid var(--line); padding:2px 8px; border-radius:6px; font-size:12px; color:var(--ink-2);">${escHtml(u.username)}</code>
               </td>
               <td>
                 ${u.role==='supervisor'
-                  ? '<span class="badge" style="background:#ede9fe; color:#6d28d9;">Supervisor</span>'
-                  : '<span class="badge" style="background:#dbeafe; color:#1d4ed8;">Ingeniero</span>'}
+                  ? '<span class="badge" style="background:var(--teal-tint); color:var(--ink);">Supervisor</span>'
+                  : '<span class="badge" style="background:var(--blue-tint); color:var(--blue);">Ingeniero</span>'}
               </td>
               <td>
                 ${isActive
-                  ? '<span class="badge" style="background:#dcfce7; color:#166534;">✓ Activo</span>'
-                  : '<span class="badge" style="background:#fee2e2; color:#b91c1c;">✕ Inactivo</span>'}
+                  ? '<span class="badge" style="background:var(--green-tint); color:var(--green-ink);"><i class=i-check></i> Activo</span>'
+                  : '<span class="badge" style="background:var(--red-tint); color:var(--red-ink);"><i class=i-x></i> Inactivo</span>'}
               </td>
-              <td style="font-size:13px; color:#475569;">${u.role==='engineer' ? userActs : '—'}</td>
+              <td style="font-size:13px; color:var(--muted);">${u.role==='engineer' ? userActs : '—'}</td>
               <td style="white-space:nowrap;">
-                <button class="btn btn-ghost btn-xs" onclick="openResetPasswordModal('${u.id}')">🔑 Contraseña</button>
-                <button class="btn btn-ghost btn-xs" style="margin-left:4px;" onclick="openUserForm('${u.id}')">✏️ Editar</button>
+                <button class="btn btn-ghost btn-xs" onclick="openResetPasswordModal('${u.id}')"><i class=i-key-round></i> Contraseña</button>
+                <button class="btn btn-ghost btn-xs" style="margin-left:4px;" onclick="openUserForm('${u.id}')"><i class=i-pencil></i> Editar</button>
                 ${!isSelf ? `
-                  <button class="btn btn-xs" style="margin-left:4px; ${isActive?'background:#fef3c7;color:#92400e;':'background:#dcfce7;color:#166534;'}" onclick="toggleUserActive('${u.id}')">
-                    ${isActive ? '⏸ Desactivar' : '▶ Activar'}
+                  <button class="btn btn-xs" style="margin-left:4px; ${isActive?'background:var(--amber-tint);color:var(--amber-ink);':'background:var(--green-tint);color:var(--green-ink);'}" onclick="toggleUserActive('${u.id}')">
+                    ${isActive ? '<i class=i-pause></i> Desactivar' : '<i class=i-play></i> Activar'}
                   </button>` : ''}
               </td>
             </tr>`;
@@ -3235,8 +3290,8 @@ function openUserForm(userId) {
   <div class="modal-overlay" id="user-form-overlay" onclick="if(event.target.id==='user-form-overlay')closeSupModal()">
     <div class="modal-box" style="max-width:460px;" onclick="event.stopPropagation()">
       <div class="modal-header">
-        <h2 style="font-size:16px;font-weight:700;margin:0;color:#0f172a;">${u ? '✏️ Editar Usuario' : '➕ Nuevo Usuario'}</h2>
-        <button onclick="closeSupModal()" style="background:none;border:none;color:#64748b;font-size:22px;cursor:pointer;">×</button>
+        <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--ink);">${u ? '<i class=i-pencil></i> Editar usuario' : '<i class=i-plus></i> Nuevo usuario'}</h2>
+        <button aria-label="Cerrar" onclick="closeSupModal()" style="background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;"><i class=i-x></i></button>
       </div>
       <div class="modal-body">
         <div style="margin-bottom:14px;">
@@ -3250,26 +3305,26 @@ function openUserForm(userId) {
         <div style="margin-bottom:14px;">
           <label>Rol *</label>
           <select id="usr-role" style="margin-top:4px;" ${isSelf?'disabled':''}>
-            <option value="engineer" ${!u || u.role==='engineer'?'selected':''}>👷 Ingeniero</option>
-            <option value="supervisor" ${u && u.role==='supervisor'?'selected':''}>👑 Supervisor</option>
+            <option value="engineer" ${!u || u.role==='engineer'?'selected':''}>Ingeniero</option>
+            <option value="supervisor" ${u && u.role==='supervisor'?'selected':''}>Supervisor</option>
           </select>
-          ${isSelf ? '<div style="font-size:12px; color:#64748b; margin-top:4px;">No puedes cambiar el rol de tu propia sesión activa.</div>' : ''}
+          ${isSelf ? '<div style="font-size:12px; color:var(--muted); margin-top:4px;">No puedes cambiar el rol de tu propia sesión activa.</div>' : ''}
         </div>
         ${!u ? `
         <div style="margin-bottom:6px;">
           <label>Contraseña inicial *</label>
           <div style="display:flex; gap:6px; margin-top:4px;">
             <input type="text" id="usr-pass" placeholder="Mínimo 8 caracteres" style="flex:1;">
-            <button type="button" onclick="generateTempPassword('usr-pass')" class="btn btn-ghost btn-xs" style="white-space:nowrap;">🎲 Generar</button>
+            <button type="button" onclick="generateTempPassword('usr-pass')" class="btn btn-ghost btn-xs" style="white-space:nowrap;"><i class=i-dices></i> Generar</button>
           </div>
         </div>` : `
-        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; font-size:12px; color:#475569;">
-          Para cambiar la contraseña de este usuario, utiliza el botón <strong>🔑 Contraseña</strong> en la tabla.
+        <div style="background:var(--paper-2); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font-size:12px; color:var(--muted);">
+          Para cambiar la contraseña de este usuario, utiliza el botón <strong><i class=i-key-round></i> Contraseña</strong> en la tabla.
         </div>`}
       </div>
       <div class="modal-footer">
         <button onclick="closeSupModal()" class="btn btn-ghost">Cancelar</button>
-        <button onclick="saveUserForm('${userId||''}')" class="btn btn-primary">💾 ${u ? 'Guardar Cambios' : 'Crear Usuario'}</button>
+        <button onclick="saveUserForm('${userId||''}')" class="btn btn-primary"><i class=i-save></i> ${u ? 'Guardar cambios' : 'Crear usuario'}</button>
       </div>
     </div>
   </div>`;
@@ -3342,18 +3397,18 @@ function openResetPasswordModal(userId) {
   <div class="modal-overlay" id="pwd-form-overlay" onclick="if(event.target.id==='pwd-form-overlay')closeSupModal()">
     <div class="modal-box" style="max-width:430px;" onclick="event.stopPropagation()">
       <div class="modal-header">
-        <h2 style="font-size:16px;font-weight:700;margin:0;color:#0f172a;">🔑 Restablecer Contraseña</h2>
-        <button onclick="closeSupModal()" style="background:none;border:none;color:#64748b;font-size:22px;cursor:pointer;">×</button>
+        <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--ink);"><i class=i-key-round></i> Restablecer contraseña</h2>
+        <button aria-label="Cerrar" onclick="closeSupModal()" style="background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;"><i class=i-x></i></button>
       </div>
       <div class="modal-body">
-        <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:13px; color:#1e3a8a;">
+        <div style="background:var(--blue-tint); border:1px solid var(--blue-line); border-radius:var(--r-md); padding:10px 14px; margin-bottom:14px; font-size:13px; color:var(--blue-ink);">
           Usuario: <strong>${escHtml(u.name)}</strong> (<code>${escHtml(u.username)}</code>)
         </div>
         <div style="margin-bottom:12px;">
           <label>Nueva contraseña *</label>
           <div style="display:flex; gap:6px; margin-top:4px;">
             <input type="text" id="pwd-new" placeholder="Mínimo 8 caracteres" style="flex:1;">
-            <button type="button" onclick="generateTempPassword('pwd-new','pwd-confirm')" class="btn btn-ghost btn-xs" style="white-space:nowrap;">🎲 Generar</button>
+            <button type="button" onclick="generateTempPassword('pwd-new','pwd-confirm')" class="btn btn-ghost btn-xs" style="white-space:nowrap;"><i class=i-dices></i> Generar</button>
           </div>
         </div>
         <div style="margin-bottom:6px;">
@@ -3363,7 +3418,7 @@ function openResetPasswordModal(userId) {
       </div>
       <div class="modal-footer">
         <button onclick="closeSupModal()" class="btn btn-ghost">Cancelar</button>
-        <button onclick="saveResetPassword('${u.id}')" class="btn btn-primary">💾 Actualizar Contraseña</button>
+        <button onclick="saveResetPassword('${u.id}')" class="btn btn-primary"><i class=i-save></i> Actualizar contraseña</button>
       </div>
     </div>
   </div>`;
@@ -3429,10 +3484,10 @@ async function toggleUserActive(userId) {
 async function boot() {
   const app = document.getElementById('app');
   if (!CONFIG_OK) {
-    app.innerHTML = '<div style="padding:40px;font-family:sans-serif;color:#f1f5f9;">⚠️ Falta la configuración de Supabase (config.js). Revisa las variables de entorno del despliegue.</div>';
+    app.innerHTML = '<div style="padding:40px;font-family:sans-serif;color:var(--paper-2);"><i class=i-triangle-alert></i> Falta la configuración de Supabase (config.js). Revisa las variables de entorno del despliegue.</div>';
     return;
   }
-  app.innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-family:sans-serif;">Cargando…</div>';
+  app.innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;color:var(--muted-2);font-family:sans-serif;">Cargando…</div>';
   try {
     const { data: { session } } = await sb.auth.getSession();
     if (session) {
