@@ -456,9 +456,10 @@
   .val-origin span { font-size: 12.5px; color: var(--muted); }
   .val-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .val-rows { border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
-  .val-row { display: grid; grid-template-columns: 34px 1fr 1fr; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line-2); }
+  .val-row { display: grid; grid-template-columns: 28px 1.3fr 1fr 1fr; gap: 8px; align-items: center; padding: 7px 10px; border-bottom: 1px solid var(--line-2); }
   .val-row:last-child { border-bottom: none; }
-  .val-row.no-vsam { grid-template-columns: 34px 1fr; }
+  .val-row.head { background: var(--paper-2); padding-top: 8px; padding-bottom: 8px; }
+  .val-row.head span { font-size: 12.5px; font-weight: 600; color: var(--muted); }
   .val-row b { font: 600 14px var(--font-sign); color: var(--muted); text-align: center; }
   .val-field-note { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .list-col { border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px; }
@@ -467,7 +468,7 @@
   .list-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 1px solid var(--line-2); font-size: 13.5px; }
   .list-item button { border: none; background: none; color: var(--muted-2); cursor: pointer; padding: 2px; }
   .list-item button:hover { color: var(--red); }
-  @media (max-width: 640px) { .val-grid, .val-origin { grid-template-columns: 1fr; } .val-row { grid-template-columns: 28px 1fr; } }
+  @media (max-width: 640px) { .val-grid, .val-origin { grid-template-columns: 1fr; } .val-row { grid-template-columns: 24px 1fr 1fr 1fr; gap: 5px; padding: 6px; } .val-row input { padding: 7px 6px; font-size: 13px; } }
 
   /* ── TOAST ──────────────────────────────────────────────────────── */
   .toast-msg {
@@ -1348,43 +1349,40 @@ function renderEngineerLayout() {
   </div>`;
 }
 
-function renderEngineerSummaryBar() {
-  const allActivities = getActivities();
-  const myAll  = allActivities.filter(a => a.engineerId === state.currentUser.id && !isPoolActivity(a));
-  const poolAll = allActivities.filter(a => isPoolActivity(a));
-
-  const myWeek = myAll.filter(a => a.weekNumber === state.selectedWeek && a.year === state.selectedYear);
-  const poolWeek = poolAll.filter(a => a.weekNumber === state.selectedWeek && a.year === state.selectedYear);
-  const totalMins = myWeek.reduce((s, a) => s + (a.timeMinutes || 0), 0);
-  const wk = getWeekDateRange(state.selectedWeek, state.selectedYear);
-
-  const weekBuckets = {};
-  [...myAll, ...poolAll].forEach(a => {
-    const key = `${a.year}-${String(a.weekNumber).padStart(2,'0')}`;
-    if (!weekBuckets[key]) weekBuckets[key] = { week: a.weekNumber, year: a.year, count: 0, poolCount: 0 };
-    if (isPoolActivity(a)) weekBuckets[key].poolCount++;
-    else weekBuckets[key].count++;
+function localYearMonth(d) {
+  const x = d instanceof Date ? d : new Date(d);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`;
+}
+function activityCompletedMonth(a) {
+  if (a.completedAt) return localYearMonth(a.completedAt);
+  return String(a.date || '').slice(0, 7);
+}
+function engineerBoardActivities() {
+  const curMonth = localYearMonth(new Date());
+  return getActivities().filter(a => {
+    const mine = (a.engineerId === state.currentUser.id && !isPoolActivity(a)) || isPoolActivity(a);
+    if (!mine) return false;
+    return a.status !== 'completed' || activityCompletedMonth(a) === curMonth;
   });
-  const sortedBuckets = Object.values(weekBuckets).sort((a,b) => (b.year - a.year) || (b.week - a.week)).slice(0, 8);
+}
 
+function renderEngineerSummaryBar() {
+  const board = engineerBoardActivities();
+  const mineActive = board.filter(a => !isPoolActivity(a) && a.status !== 'completed');
+  const poolActive = board.filter(a => isPoolActivity(a) && a.status !== 'completed');
+  const doneMonth  = board.filter(a => !isPoolActivity(a) && a.status === 'completed');
+  const running    = board.filter(a => a.status === 'in_progress' && a.timerStartedAt).length;
+  const monthName  = new Date().toLocaleDateString('es-MX', { month: 'long' });
   return `
-  <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; flex-wrap:wrap; background:#fff; border:1px solid var(--line); border-radius:var(--r-md); padding:10px 14px; box-shadow:0 1px 2px rgba(15,23,42,0.04);">
-    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:13px;">
-      <span style="font-weight:700; color:var(--ink);"><i class=i-calendar></i> Semana ${state.selectedWeek}/${state.selectedYear}</span>
-      <span style="color:var(--muted);">${wk.startFmt} – ${wk.endFmt}</span>
-      <span class="badge" style="background:var(--blue-tint); color:var(--blue);">${myWeek.length} mía(s)</span>
-      ${poolWeek.length ? `<span class="badge" style="background:var(--amber-tint); color:var(--amber-ink); border:1px solid var(--amber-line);"><i class=i-inbox></i> ${poolWeek.length} disponible(s) equipo</span>` : ''}
-      <span class="badge" style="background:var(--paper-2); color:var(--ink-2); border:1px solid var(--line);"><i class=i-timer></i> ${formatMinutes(totalMins)}</span>
+  <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; flex-wrap:wrap; background:#fff; border:1px solid var(--line); border-radius:var(--r-md); padding:10px 14px;">
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px;">
+      <span style="font-weight:700; color:var(--ink);">Mi tablero</span>
+      <span class="badge" style="background:var(--blue-tint); color:var(--blue);">${mineActive.length} abierta(s)</span>
+      ${poolActive.length ? `<span class="badge" style="background:var(--amber-tint); color:var(--amber-ink); border:1px solid var(--amber-line);"><i class=i-inbox></i> ${poolActive.length} disponible(s) equipo</span>` : ''}
+      <span class="badge" style="background:var(--green-tint); color:var(--green-ink); border:1px solid var(--green-line);"><i class=i-circle-check></i> ${doneMonth.length} finalizada(s) en ${monthName}</span>
+      ${running ? `<span class="badge" style="background:var(--teal-tint); color:var(--teal-ink); border:1px solid var(--teal-line);"><i class=i-timer></i> ${running} en curso</span>` : ''}
     </div>
-    ${sortedBuckets.length ? `
-    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-      <span style="font-size:12px; color:var(--muted);">Semanas con actividad:</span>
-      ${sortedBuckets.map(b => {
-        const active = b.week === state.selectedWeek && b.year === state.selectedYear;
-        const tot = b.count + b.poolCount;
-        return `<button onclick="jumpEngineerWeek(${b.week},${b.year})" class="btn btn-xs" style="${active ? 'background:var(--blue);color:#fff;' : 'background:var(--paper-2);color:var(--ink-2);border:1px solid var(--line);'}">S${b.week}/${b.year} (${tot})</button>`;
-      }).join('')}
-    </div>` : ''}
+    <span style="font-size:12px; color:var(--muted);">Lo abierto se ve sin importar la semana. Finalizada muestra solo el mes actual.</span>
   </div>`;
 }
 
@@ -1420,17 +1418,6 @@ function renderEngineerNav() {
       </div>
     </div>
     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-      ${isKanban ? `
-      <div style="display:flex; align-items:center; gap:6px; background:var(--paper-2); border:1px solid var(--line); border-radius:8px; padding:4px 10px;">
-        <span style="font-size:12px; color:var(--muted); font-weight:500;">Semana</span>
-        <select id="eng-week-sel" style="background:transparent; border:none; color:var(--ink); font-size:14px; font-weight:700; width:56px; padding:2px; outline:none; box-shadow:none;">
-          ${Array.from({length:53},(_,i)=>`<option value="${i+1}" ${i+1===state.selectedWeek?'selected':''}>${i+1}</option>`).join('')}
-        </select>
-        <select id="eng-year-sel" style="background:transparent; border:none; color:var(--muted); font-size:13px; font-weight:700; width:64px; padding:2px; outline:none; box-shadow:none;">
-          ${yrList.map(y=>`<option value="${y}" ${y===state.selectedYear?'selected':''}>${y}</option>`).join('')}
-        </select>
-        <span class="hidden lg:inline" style="font-size:12px; color:var(--muted);" id="week-range-label">${wk.startFmt} – ${wk.endFmt}</span>
-      </div>` : ''}
       <button id="btn-eng-avisos" class="btn btn-ghost btn-sm" title="Consultar historial de avisos"><i class=i-megaphone></i> Avisos${pendingCount ? ` <span class="badge" style="background:var(--red);color:#fff;font-size:11px;padding:1px 6px;">${pendingCount}</span>` : ''}</button>
       <button id="btn-eng-sync" class="btn btn-ghost btn-sm" title="Actualizar datos en tiempo real"><i class=i-refresh-cw></i> Actualizar</button>
       <span class="user-chip"><i class=i-user-round></i>${escHtml(state.currentUser.name)}</span>
@@ -1441,12 +1428,7 @@ function renderEngineerNav() {
 
 function renderKanbanBoard() {
   const all = getActivities();
-  const my  = all.filter(a => a.weekNumber === state.selectedWeek
-                            && a.year       === state.selectedYear
-                            && (
-                              (a.engineerId === state.currentUser.id && !isPoolActivity(a)) ||
-                              isPoolActivity(a)
-                            ));
+  const my  = engineerBoardActivities();
   const cols = [
     { id:'urgent',      label:'Prioritaria', emoji:'<i class=i-siren></i>',          headerClass:'col-urgent',   bodyClass:'body-urgent'   },
     { id:'assigned',    label:'Asignada',    emoji:'<i class=i-clipboard-list></i>', headerClass:'col-assigned', bodyClass:'body-assigned' },
@@ -1492,7 +1474,7 @@ function renderActivityCard(a) {
     ${a.description ? `<div style="font-size:12px; color:var(--muted); margin-bottom:8px; line-height:1.4; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">${escHtml(a.description)}</div>` : ''}
     <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
       <span class="badge" style="background:var(--blue-tint); color:var(--blue); font-size:11px;">S${a.weekNumber}</span>
-      ${a.timeMinutes ? `<span class="badge" style="background:var(--paper-2); color:var(--ink-2); border:1px solid var(--line); font-size:11px;"><i class=i-timer></i> ${formatMinutes(a.timeMinutes)}</span>` : ''}
+      ${timerBadgeHtml(a)}
       ${isPool ? `<span class="badge" style="background:var(--amber-tint); color:var(--amber-ink); border:1px solid var(--amber-line); font-size:11px;"><i class=i-inbox></i> Disponible equipo</span>` : ''}
       ${originBadgeHtml(a)}
     </div>
@@ -1560,6 +1542,92 @@ function handleDragEnd(e) {
   document.querySelectorAll('.kanban-col-body').forEach(c => c.classList.remove('drag-over'));
 }
 
+// =====================================================================
+// TEMPORIZADOR DE ACTIVIDADES
+// =====================================================================
+function getActivityElapsedMs(a, nowMs) {
+  if (!a) return 0;
+  const base = Number(a.timerAccumulatedMs || 0);
+  if (a.status === 'in_progress' && a.timerStartedAt) {
+    const start = Date.parse(a.timerStartedAt);
+    if (!isNaN(start)) return base + Math.max(0, (nowMs || Date.now()) - start);
+  }
+  return base;
+}
+
+function formatDurationHMS(ms) {
+  const t = Math.max(0, Math.floor((ms || 0) / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  const p = n => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
+}
+
+// Devuelve los campos del temporizador para el nuevo estado.
+// manualMinutes: solo lo manda el supervisor cuando edita "Tiempo invertido" a mano.
+function applyActivityTimerTransition(existing, nextStatus, actorRole, manualMinutes) {
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const prevStatus = existing ? existing.status : null;
+  let accMs = existing ? Number(existing.timerAccumulatedMs || 0) : 0;
+  let startedAt = existing ? (existing.timerStartedAt || null) : null;
+  let wasEverCompleted = existing ? Boolean(existing.wasEverCompleted || existing.status === 'completed') : false;
+  let completedAt = existing ? (existing.completedAt || null) : null;
+  let timeMinutes = existing ? (Number(existing.timeMinutes) || 0) : 0;
+
+  // Corrección manual del supervisor (solo con el cronómetro detenido)
+  if (manualMinutes !== undefined && manualMinutes !== timeMinutes && !(prevStatus === 'in_progress' && startedAt)) {
+    timeMinutes = Number(manualMinutes) || 0;
+    accMs = timeMinutes * 60000;
+  }
+
+  // Sale de "En proceso": se detiene y suma
+  if (prevStatus === 'in_progress' && nextStatus !== 'in_progress' && startedAt) {
+    const startMs = Date.parse(startedAt);
+    if (!isNaN(startMs)) accMs += Math.max(0, nowMs - startMs);
+    startedAt = null;
+    timeMinutes = Math.round(accMs / 60000);
+  }
+
+  if (nextStatus === 'in_progress') {
+    const canRun = actorRole === 'supervisor' || !wasEverCompleted;
+    if (canRun) { if (!startedAt) startedAt = nowIso; }
+    else startedAt = null;
+  } else {
+    startedAt = null;
+  }
+
+  if (nextStatus === 'completed') {
+    wasEverCompleted = true;
+    if (prevStatus !== 'completed' || !completedAt) completedAt = nowIso;
+  }
+
+  return { timerAccumulatedMs: accMs, timerStartedAt: startedAt, wasEverCompleted, completedAt, timeMinutes };
+}
+
+function timerBadgeHtml(a) {
+  const running = a.status === 'in_progress' && a.timerStartedAt;
+  if (running) {
+    return `<span class="badge" style="background:var(--teal-tint); color:var(--teal-ink); border:1px solid var(--teal-line); font-size:11px;" title="Cronómetro en curso"><i class=i-timer></i> <span data-timer-act="${a.id}">${formatDurationHMS(getActivityElapsedMs(a))}</span></span>`;
+  }
+  if (a.status === 'in_progress' && a.wasEverCompleted) {
+    return `<span class="badge" style="background:var(--amber-tint); color:var(--amber-ink); border:1px solid var(--amber-line); font-size:11px;" title="Reabierta: el cronómetro solo lo reanuda el supervisor"><i class=i-pause></i> ${formatMinutes(a.timeMinutes || 0)}</span>`;
+  }
+  return a.timeMinutes ? `<span class="badge" style="background:var(--paper-2); color:var(--ink-2); border:1px solid var(--line); font-size:11px;"><i class=i-timer></i> ${formatMinutes(a.timeMinutes)}</span>` : '';
+}
+
+function startActivityTimerTicker() {
+  if (window.__mrpTimerInterval) return;
+  window.__mrpTimerInterval = setInterval(() => {
+    const els = document.querySelectorAll('[data-timer-act]');
+    if (!els.length) return;
+    const now = Date.now();
+    els.forEach(el => {
+      const act = (cache.ops_activities || []).find(x => x.id === el.getAttribute('data-timer-act'));
+      if (act && act.status === 'in_progress' && act.timerStartedAt) el.textContent = formatDurationHMS(getActivityElapsedMs(act, now));
+    });
+  }, 1000);
+}
+
 function claimActivity(id) {
   const activities = getActivities();
   const idx = activities.findIndex(a => a.id === id);
@@ -1573,6 +1641,7 @@ function claimActivity(id) {
   const now = new Date().toISOString();
   activities[idx] = {
     ...act,
+    ...applyActivityTimerTransition(act, 'in_progress', state.currentUser.role),
     engineerId: state.currentUser.id,
     engineerName: state.currentUser.name,
     isOpenPool: false,
@@ -1608,6 +1677,7 @@ function handleDrop(e, newStatus) {
     const now = new Date().toISOString();
     activities[idx] = {
       ...act,
+      ...applyActivityTimerTransition(act, newStatus, state.currentUser.role),
       engineerId: state.currentUser.id,
       engineerName: state.currentUser.name,
       isOpenPool: false,
@@ -1627,15 +1697,32 @@ function handleDrop(e, newStatus) {
     return;
   }
 
-  activities[idx] = { ...act, status: newStatus, updatedAt: new Date().toISOString() };
+  activities[idx] = { ...act, ...applyActivityTimerTransition(act, newStatus, state.currentUser.role), status: newStatus, updatedAt: new Date().toISOString() };
   saveActivities(activities);
   syncFromStorage(false);
-  showToast(`✓ Movida a ${statusLabel(newStatus)}`);
+  const moved = activities[idx];
+  showToast(newStatus === 'in_progress' && moved.wasEverCompleted && !moved.timerStartedAt
+    ? `✓ Movida a ${statusLabel(newStatus)}. El cronómetro no se reanuda en actividades ya finalizadas`
+    : `✓ Movida a ${statusLabel(newStatus)}`);
 }
 
 // =====================================================================
 // ENGINEER ACTIVITY MODAL
 // =====================================================================
+function isAtencionCajerosCategory(catId) {
+  const cat = getCategories().find(c => c.id === catId);
+  return Boolean(cat && (cat.name || '').trim().toUpperCase() === 'ATENCION CAJEROS');
+}
+
+function atmLabelOf(m) {
+  return `${m.station || ''} · ${m.codeId || ''}`.trim();
+}
+
+function toggleAtmSelect(catId) {
+  const wrap = document.getElementById('f-atm-wrap');
+  if (wrap) wrap.style.display = isAtencionCajerosCategory(catId) ? '' : 'none';
+}
+
 function openActivityModal(actId) {
   tempEvidence = [];
   const cats = getCategories();
@@ -1674,7 +1761,7 @@ function openActivityModal(actId) {
   ).join('');
 
   const html = `
-  <div class="modal-overlay" id="act-modal-overlay" onclick="if(event.target.id==='act-modal-overlay')closeModal()">
+  <div class="modal-overlay" id="act-modal-overlay">
     <div class="modal-box" onclick="event.stopPropagation()">
       <div class="modal-header">
         <h2 style="font-size:16px; font-weight:700; margin:0;">${act?'<i class=i-pencil></i> Editar actividad':'<i class=i-plus></i> Nueva actividad'}</h2>
@@ -1695,10 +1782,19 @@ function openActivityModal(actId) {
         </div>
         <div style="margin-bottom:12px;">
           <label>Categoría *</label>
-          <select id="f-cat" style="margin-top:4px;">
+          <select id="f-cat" style="margin-top:4px;" onchange="toggleAtmSelect(this.value)">
             <option value="">— Selecciona una categoría —</option>
             ${catOpts}
           </select>
+        </div>
+        <div id="f-atm-wrap" style="margin-bottom:12px; ${act && isAtencionCajerosCategory(act.categoryId) ? '' : 'display:none;'}">
+          <label for="f-atm">Cajero atendido *</label>
+          <select id="f-atm" style="margin-top:4px;">
+            <option value="">— Selecciona el cajero —</option>
+            ${getAtms().slice().sort((x, y) => (x.station || '').localeCompare(y.station || '', 'es')).map(m =>
+              `<option value="${escHtml(m.id)}" ${act && act.atmId === m.id ? 'selected' : ''}>${escHtml(atmLabelOf(m))}${m.pos ? ' (' + escHtml(m.pos) + ')' : ''}</option>`).join('')}
+          </select>
+          ${getAtms().length ? '' : '<div style="font-size:12px; color:var(--muted); margin-top:4px;">Aún no hay cajeros registrados en Cajeros / TVM.</div>'}
         </div>
         <div style="margin-bottom:12px;">
           <label>Unidad, ticket, lugar o validador *</label>
@@ -1714,8 +1810,9 @@ function openActivityModal(actId) {
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
           <div>
-            <label>Tiempo invertido (min)</label>
-            <input type="number" id="f-time" value="${act&&act.timeMinutes?act.timeMinutes:''}" min="0" placeholder="0" style="margin-top:4px;">
+            <label for="f-time">Tiempo invertido (min)</label>
+            <input type="number" id="f-time" value="${act ? Math.round(getActivityElapsedMs(act) / 60000) || (act.timeMinutes || 0) : 0}" readonly tabindex="-1" style="margin-top:4px; background:var(--paper-2); color:var(--muted); cursor:not-allowed;" title="Lo mide el cronómetro">
+            <div style="font-size:12px; color:var(--muted); margin-top:4px;">Lo mide el cronómetro: corre en En proceso y se detiene en Finalizada.</div>
           </div>
           <div>
             <label>Tiempo estimado (min)</label>
@@ -1888,16 +1985,22 @@ function saveActivity(actId) {
   const dateVal  = document.getElementById('f-date').value;
   const catId    = document.getElementById('f-cat').value;
   const status   = document.getElementById('f-status').value;
-  const unit     = (document.getElementById('f-unit').value || '').trim();
+  const atmEl    = document.getElementById('f-atm');
+  const atmId    = isAtencionCajerosCategory(catId) && atmEl ? (atmEl.value || '') : '';
+  const atmObj   = atmId ? getAtms().find(m => m.id === atmId) : null;
+  const atmLabel = atmObj ? atmLabelOf(atmObj) : '';
+  let   unit     = (document.getElementById('f-unit').value || '').trim();
+  if (!unit && atmObj) unit = atmLabel;
   const desc     = (document.getElementById('f-desc').value || '').trim();
   const comments = (document.getElementById('f-comments').value || '').trim();
-  const time     = parseInt(document.getElementById('f-time').value) || 0;
   const est      = parseInt(document.getElementById('f-est').value) || 0;
 
   const missing = [];
   if (!dateVal) missing.push('Fecha');
   if (!catId)   missing.push('Categoría');
-  if (!unit)    missing.push('Unidad, ticket, lugar o validador');
+  const needAtm = isAtencionCajerosCategory(catId) && getAtms().length && !atmId;
+  if (needAtm)  missing.push('Cajero atendido');
+  if (!unit && !needAtm) missing.push('Unidad, ticket, lugar o validador');
   if (!desc)    missing.push('Descripción');
   if (missing.length) {
     alert(`Por favor completa los campos obligatorios antes de guardar:\n• ${missing.join('\n• ')}`);
@@ -1938,8 +2041,9 @@ function saveActivity(actId) {
       categoryId: catId,
       categoryName: cat ? cat.name : existing.categoryName,
       categoryWeight: cat ? cat.weight : (existing.categoryWeight || 1.0),
+      ...applyActivityTimerTransition(existing, status, state.currentUser.role),
       status, date: dateVal, weekNumber: wk.week, year: wk.year,
-      unit, description: desc, comments, timeMinutes: time, estimatedMinutes: est,
+      unit, atmId, atmLabel, description: desc, comments, estimatedMinutes: est,
       evidence: [...tempEvidence], updatedAt: now,
     };
   } else {
@@ -1952,8 +2056,9 @@ function saveActivity(actId) {
       categoryId:    catId,
       categoryName:  cat ? cat.name : '',
       categoryWeight: cat ? cat.weight : 1.0,
+      ...applyActivityTimerTransition(null, status, state.currentUser.role),
       status, date: dateVal, weekNumber: wk.week, year: wk.year,
-      unit, description: desc, comments, timeMinutes: time, estimatedMinutes: est,
+      unit, atmId, atmLabel, description: desc, comments, estimatedMinutes: est,
       evidence: [...tempEvidence],
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     });
@@ -2944,7 +3049,7 @@ function openSupervisorActivityModal(actId) {
   ).join('');
 
   const html = `
-  <div class="modal-overlay" id="sup-act-modal-overlay" onclick="if(event.target.id==='sup-act-modal-overlay')closeSupModal()">
+  <div class="modal-overlay" id="sup-act-modal-overlay">
     <div class="modal-box" onclick="event.stopPropagation()">
       <div class="modal-header">
         <h2 style="font-size:16px; font-weight:700; margin:0; color:var(--ink);">${act ? '<i class=i-pencil></i> Editar o reasignar actividad' : '<i class=i-pin></i> Asignar nueva actividad'}</h2>
@@ -3064,6 +3169,7 @@ function openSupervisorActivityDetail(actId) {
           <div style="background:var(--paper-2); border:1px solid var(--line); border-radius:8px; padding:10px 12px;">
             <div style="font-size:11px; color:var(--muted); font-weight:600;">Unidad, ticket, lugar o validador</div>
             <div style="font-size:13px; font-weight:600; color:var(--ink); margin-top:3px;">${escHtml(a.unit || '—')}</div>
+            ${a.atmLabel ? `<div style="font-size:12px; color:var(--muted); margin-top:4px;"><i class=i-credit-card></i> Cajero atendido: ${escHtml(a.atmLabel)}</div>` : ''}
           </div>
         </div>
 
@@ -3157,6 +3263,7 @@ function saveSupervisorActivity(actId) {
       categoryId: catId,
       categoryName: cat ? cat.name : activities[idx].categoryName,
       categoryWeight: cat ? cat.weight : (activities[idx].categoryWeight || 1.0),
+      ...applyActivityTimerTransition(activities[idx], status, 'supervisor', time),
       status,
       date: dateVal,
       weekNumber: wk.week,
@@ -3164,7 +3271,6 @@ function saveSupervisorActivity(actId) {
       unit,
       description: desc,
       comments,
-      timeMinutes: time,
       estimatedMinutes: est,
       evidence: [...tempEvidence],
       updatedAt: new Date().toISOString(),
@@ -3181,6 +3287,7 @@ function saveSupervisorActivity(actId) {
       categoryId: catId,
       categoryName: cat ? cat.name : '',
       categoryWeight: cat ? cat.weight : 1.0,
+      ...applyActivityTimerTransition(null, status, 'supervisor', time),
       status,
       date: dateVal,
       weekNumber: wk.week,
@@ -3188,7 +3295,6 @@ function saveSupervisorActivity(actId) {
       unit,
       description: desc,
       comments,
-      timeMinutes: time,
       estimatedMinutes: est,
       evidence: [...tempEvidence],
       createdAt: new Date().toISOString(),
@@ -3311,7 +3417,7 @@ function openAnnouncementForm(annId) {
   const announcements = getAnnouncements();
   const ann = annId ? announcements.find(a=>a.id===annId) : null;
   const html = `
-  <div class="modal-overlay" id="ann-form-overlay" onclick="if(event.target.id==='ann-form-overlay')closeSupModal()">
+  <div class="modal-overlay" id="ann-form-overlay">
     <div class="modal-box" onclick="event.stopPropagation()">
       <div class="modal-header">
         <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--ink);">${ann?'<i class=i-pencil></i> Editar aviso':'<i class=i-plus></i> Nuevo aviso'}</h2>
@@ -3464,7 +3570,7 @@ function openCategoryForm(catId) {
   const cats = getCategories();
   const cat  = catId ? cats.find(c=>c.id===catId) : null;
   const html = `
-  <div class="modal-overlay" id="cat-form-overlay" onclick="if(event.target.id==='cat-form-overlay')closeSupModal()">
+  <div class="modal-overlay" id="cat-form-overlay">
     <div class="modal-box" style="max-width:440px;" onclick="event.stopPropagation()">
       <div class="modal-header">
         <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--ink);">${cat?'<i class=i-pencil></i> Editar categoría':'<i class=i-plus></i> Nueva categoría'}</h2>
@@ -3622,7 +3728,7 @@ function openUserForm(userId) {
   const isSelf = u && u.id === state.currentUser.id;
 
   const html = `
-  <div class="modal-overlay" id="user-form-overlay" onclick="if(event.target.id==='user-form-overlay')closeSupModal()">
+  <div class="modal-overlay" id="user-form-overlay">
     <div class="modal-box" style="max-width:460px;" onclick="event.stopPropagation()">
       <div class="modal-header">
         <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--ink);">${u ? '<i class=i-pencil></i> Editar usuario' : '<i class=i-plus></i> Nuevo usuario'}</h2>
@@ -3729,7 +3835,7 @@ function openResetPasswordModal(userId) {
   if (!u) return;
 
   const html = `
-  <div class="modal-overlay" id="pwd-form-overlay" onclick="if(event.target.id==='pwd-form-overlay')closeSupModal()">
+  <div class="modal-overlay" id="pwd-form-overlay">
     <div class="modal-box" style="max-width:430px;" onclick="event.stopPropagation()">
       <div class="modal-header">
         <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--ink);"><i class=i-key-round></i> Restablecer contraseña</h2>
@@ -3821,7 +3927,6 @@ async function toggleUserActive(userId) {
 const VAL_LISTS = {
   entregan: { title: 'Quién entrega (VORTEX)', hint: 'Personas que entregan validadores cuando el origen es VORTEX.' },
   reciben:  { title: 'Quién recibe (MRP)',     hint: 'Personas que reciben validadores cuando el origen es MRP.' },
-  unidades: { title: 'Unidades',               hint: 'Unidades disponibles para movimientos VORTEX.' },
 };
 const VAL_MAX_BATCH = 50;
 
@@ -3991,8 +4096,8 @@ function openValidatorBatchModal() {
   const me = state.currentUser.name;
   valDraft = {
     origin: 'VORTEX', date: valToday(), folio: '', qty: 1,
-    deliveredBy: '', receivedBy: me, unit: '', ticket: '', folioMrp: '',
-    serials: [''], vsams: [''],
+    deliveredBy: '', receivedBy: me,
+    serials: [''], vsams: [''], units: [''], tickets: [''], folioMrps: [''],
   };
   renderValidatorBatchModal();
 }
@@ -4003,11 +4108,10 @@ function valReadDraft() {
   const set = (k, id) => { const x = v(id); if (x !== undefined) valDraft[k] = x.trim ? x.trim() : x; };
   const checked = document.querySelector('input[name="val-origin"]:checked');
   if (checked) valDraft.origin = checked.value;
-  set('date', 'val-date'); set('folio', 'val-folio'); set('deliveredBy', 'val-delivered');
-  set('receivedBy', 'val-received'); set('unit', 'val-unit'); set('ticket', 'val-ticket'); set('folioMrp', 'val-foliomrp');
+  set('date', 'val-date'); set('folio', 'val-folio'); set('deliveredBy', 'val-delivered'); set('receivedBy', 'val-received');
+  const ROW = { serials: 'val-serial-', vsams: 'val-vsam-', units: 'val-unit-', tickets: 'val-ticket-', folioMrps: 'val-foliomrp-' };
   for (let i = 0; i < valDraft.qty; i++) {
-    const sv = v('val-serial-' + i); if (sv !== undefined) valDraft.serials[i] = sv.trim();
-    const vv = v('val-vsam-' + i);   if (vv !== undefined) valDraft.vsams[i] = vv.trim();
+    Object.entries(ROW).forEach(([k, pre]) => { const x = v(pre + i); if (x !== undefined) valDraft[k][i] = x.trim(); });
   }
 }
 
@@ -4029,8 +4133,7 @@ function valSetQty(raw) {
   if (!isFinite(n) || n < 1) n = 1;
   if (n > VAL_MAX_BATCH) n = VAL_MAX_BATCH;
   valDraft.qty = n;
-  while (valDraft.serials.length < n) valDraft.serials.push('');
-  while (valDraft.vsams.length < n) valDraft.vsams.push('');
+  ['serials', 'vsams', 'units', 'tickets', 'folioMrps'].forEach(k => { while (valDraft[k].length < n) valDraft[k].push(''); });
   renderValidatorBatchModal('val-serial-0');
 }
 
@@ -4039,29 +4142,29 @@ function renderValidatorBatchModal(focusId) {
   const sup = valIsSup();
   const isV = d.origin === 'VORTEX';
   const lockSelf = sup ? '' : ' readonly style="background:var(--paper-2);"';
-  const rows = Array.from({ length: d.qty }, (_, i) => `
-    <div class="val-row${isV ? ' no-vsam' : ''}">
+  const cell = (pre, i, arr, ph, label) =>
+    `<input type="text" id="${pre}${i}" value="${escHtml(arr[i] || '')}" placeholder="${ph}" aria-label="${label} del validador ${i + 1}" autocomplete="off">`;
+  const head = isV ? ['Serie del validador', 'Unidad', 'Ticket'] : ['Serie del validador', 'VSAM', 'Folio MRP'];
+  const rows = `<div class="val-row head"><b></b>${head.map(h => `<span>${h} *</span>`).join('')}</div>` +
+    Array.from({ length: d.qty }, (_, i) => `
+    <div class="val-row">
       <b>${i + 1}</b>
-      <input type="text" id="val-serial-${i}" value="${escHtml(d.serials[i] || '')}" placeholder="Serie del validador" aria-label="Serie del validador ${i + 1}" autocomplete="off">
-      ${isV ? '' : `<input type="text" id="val-vsam-${i}" value="${escHtml(d.vsams[i] || '')}" placeholder="VSAM" aria-label="VSAM del validador ${i + 1}" autocomplete="off">`}
+      ${cell('val-serial-', i, d.serials, 'Serie', 'Serie')}
+      ${isV ? cell('val-unit-', i, d.units, 'Unidad', 'Unidad') + cell('val-ticket-', i, d.tickets, 'Ticket', 'Ticket')
+            : cell('val-vsam-', i, d.vsams, 'VSAM', 'VSAM') + cell('val-foliomrp-', i, d.folioMrps, 'Folio MRP', 'Folio MRP')}
     </div>`).join('');
 
+  const note = list => valListNames(list).length ? '' : '<div class="val-field-note">La lista está vacía. El supervisor la llena en Validadores → Listas.</div>';
   const sideFields = isV ? `
-      <div><label for="val-delivered">Quién entrega *</label><select id="val-delivered">${valOptions('entregan', d.deliveredBy)}</select>
-        ${valListNames('entregan').length ? '' : '<div class="val-field-note">La lista está vacía. El supervisor la llena en Validadores → Listas.</div>'}</div>
-      <div><label for="val-received">Quién recibe *</label><input type="text" id="val-received" value="${escHtml(d.receivedBy)}"${lockSelf}></div>
-      <div><label for="val-unit">Unidad *</label><select id="val-unit">${valOptions('unidades', d.unit)}</select>
-        ${valListNames('unidades').length ? '' : '<div class="val-field-note">La lista está vacía. El supervisor la llena en Validadores → Listas.</div>'}</div>
-      <div><label for="val-ticket">Ticket *</label><input type="text" id="val-ticket" value="${escHtml(d.ticket)}" autocomplete="off"></div>`
+      <div><label for="val-delivered">Quién entrega *</label><select id="val-delivered">${valOptions('entregan', d.deliveredBy)}</select>${note('entregan')}</div>
+      <div><label for="val-received">Quién recibe *</label><input type="text" id="val-received" value="${escHtml(d.receivedBy)}"${lockSelf}></div>`
     : `
       <div><label for="val-delivered">Quién entrega *</label><input type="text" id="val-delivered" value="${escHtml(d.deliveredBy)}"${lockSelf}></div>
-      <div><label for="val-received">Quién recibe *</label><select id="val-received">${valOptions('reciben', d.receivedBy)}</select>
-        ${valListNames('reciben').length ? '' : '<div class="val-field-note">La lista está vacía. El supervisor la llena en Validadores → Listas.</div>'}</div>
-      <div style="grid-column:1 / -1;"><label for="val-foliomrp">Folio MRP *</label><input type="text" id="val-foliomrp" value="${escHtml(d.folioMrp)}" autocomplete="off"></div>`;
+      <div><label for="val-received">Quién recibe *</label><select id="val-received">${valOptions('reciben', d.receivedBy)}</select>${note('reciben')}</div>`;
 
   valModalHost().innerHTML = `
-  <div class="modal-overlay" id="val-overlay" onclick="if(event.target.id==='val-overlay')valCloseModal()">
-    <div class="modal-box" style="max-width:640px;" role="dialog" aria-labelledby="val-title" onclick="event.stopPropagation()">
+  <div class="modal-overlay" id="val-overlay">
+    <div class="modal-box" style="max-width:720px;" role="dialog" aria-labelledby="val-title" onclick="event.stopPropagation()">
       <div class="modal-header">
         <h2 id="val-title" style="margin:0;"><i class=i-package-check></i> Registrar movimiento</h2>
         <button type="button" onclick="valCloseModal()" aria-label="Cerrar" style="background:none;border:none;color:var(--muted);cursor:pointer;"><i class=i-x></i></button>
@@ -4069,9 +4172,9 @@ function renderValidatorBatchModal(focusId) {
       <div class="modal-body">
         <div class="val-origin" style="margin-bottom:16px;">
           <label><input type="radio" name="val-origin" value="VORTEX"${isV ? ' checked' : ''} onchange="valSetOrigin('VORTEX')">
-            <div><strong>VORTEX</strong><span>Recibes validadores de VORTEX. Pide unidad y ticket.</span></div></label>
+            <div><strong>VORTEX</strong><span>Recibes validadores. Cada uno lleva unidad y ticket.</span></div></label>
           <label><input type="radio" name="val-origin" value="MRP"${!isV ? ' checked' : ''} onchange="valSetOrigin('MRP')">
-            <div><strong>MRP</strong><span>Entregas validadores a MRP. Pide VSAM y folio MRP.</span></div></label>
+            <div><strong>MRP</strong><span>Entregas validadores. Cada uno lleva VSAM y folio MRP.</span></div></label>
         </div>
         <div class="val-grid" style="margin-bottom:12px;">
           <div><label for="val-date">Fecha *</label><input type="date" id="val-date" value="${escHtml(d.date)}"></div>
@@ -4097,15 +4200,17 @@ function renderValidatorBatchModal(focusId) {
   if (f) f.focus();
 }
 
-function valMissing(r, idxLabel) {
+function valMissing(r, withRowFields = true) {
   const miss = [];
   const need = (val, label) => { if (!String(val || '').trim()) miss.push(label); };
   need(r.date, 'Fecha');
   need(r.folio, 'Folio');
   need(r.deliveredBy, 'Quién entrega');
   need(r.receivedBy, 'Quién recibe');
-  if (r.origin === 'VORTEX') { need(r.unit, 'Unidad'); need(r.ticket, 'Ticket'); }
-  else { need(r.folioMrp, 'Folio MRP'); }
+  if (withRowFields) {
+    if (r.origin === 'VORTEX') { need(r.unit, 'Unidad'); need(r.ticket, 'Ticket'); }
+    else { need(r.vsam, 'VSAM'); need(r.folioMrp, 'Folio MRP'); }
+  }
   return miss;
 }
 
@@ -4113,10 +4218,13 @@ function saveValidatorBatch() {
   valReadDraft();
   const d = valDraft;
   const isV = d.origin === 'VORTEX';
-  const missing = valMissing(d);
+  const missing = valMissing(d, false);
   for (let i = 0; i < d.qty; i++) {
-    if (!d.serials[i]) missing.push(`Serie del validador ${i + 1}`);
-    if (!isV && !d.vsams[i]) missing.push(`VSAM del validador ${i + 1}`);
+    const empty = [];
+    if (!d.serials[i]) empty.push('serie');
+    if (isV) { if (!d.units[i]) empty.push('unidad'); if (!d.tickets[i]) empty.push('ticket'); }
+    else { if (!d.vsams[i]) empty.push('VSAM'); if (!d.folioMrps[i]) empty.push('folio MRP'); }
+    if (empty.length) missing.push(`Validador ${i + 1}: ${empty.join(', ')}`);
   }
   const seen = new Set(), dups = new Set();
   d.serials.slice(0, d.qty).filter(Boolean).forEach(x => { const k = x.toUpperCase(); if (seen.has(k)) dups.add(x); seen.add(k); });
@@ -4133,7 +4241,7 @@ function saveValidatorBatch() {
     id: generateId(), batchId, origin: d.origin, date: d.date, folio: d.folio,
     serial: d.serials[i], vsam: isV ? '' : d.vsams[i],
     deliveredBy: d.deliveredBy, receivedBy: d.receivedBy,
-    unit: isV ? d.unit : '', ticket: isV ? d.ticket : '', folioMrp: isV ? '' : d.folioMrp,
+    unit: isV ? d.units[i] : '', ticket: isV ? d.tickets[i] : '', folioMrp: isV ? '' : d.folioMrps[i],
     createdBy: state.currentUser.id, createdByName: state.currentUser.name, createdAt: now, updatedAt: now,
   }));
   saveValidators([...getValidators(), ...recs]);
@@ -4150,7 +4258,7 @@ function openValidatorEdit(id) {
   const field = (lbl, id_, val, extra = '') =>
     `<div${extra}><label for="${id_}">${lbl}</label><input type="text" id="${id_}" value="${escHtml(val || '')}" autocomplete="off"></div>`;
   valModalHost().innerHTML = `
-  <div class="modal-overlay" id="val-overlay" onclick="if(event.target.id==='val-overlay')valCloseModal()">
+  <div class="modal-overlay" id="val-overlay">
     <div class="modal-box" style="max-width:600px;" role="dialog" onclick="event.stopPropagation()">
       <div class="modal-header">
         <h2 style="margin:0;"><i class=i-pencil></i> Editar movimiento</h2>
@@ -4201,7 +4309,6 @@ function saveValidatorEdit(id) {
   };
   const missing = valMissing(r);
   if (!r.serial) missing.push('Serie del validador');
-  if (!isV && !r.vsam) missing.push('VSAM');
   if (missing.length) { alert('Faltan campos obligatorios:\n• ' + missing.join('\n• ')); return; }
   const all = getValidators();
   const i = all.findIndex(x => x.id === id);
@@ -4243,15 +4350,15 @@ function openValidatorListsModal() {
     </div>`;
   };
   valModalHost().innerHTML = `
-  <div class="modal-overlay" id="val-overlay" onclick="if(event.target.id==='val-overlay')valCloseModal()">
-    <div class="modal-box" style="max-width:900px;" role="dialog" onclick="event.stopPropagation()">
+  <div class="modal-overlay" id="val-overlay">
+    <div class="modal-box" style="max-width:600px;" role="dialog" onclick="event.stopPropagation()">
       <div class="modal-header">
         <h2 style="margin:0;"><i class=i-settings-2></i> Listas de validadores</h2>
         <button type="button" onclick="valCloseModal()" aria-label="Cerrar" style="background:none;border:none;color:var(--muted);cursor:pointer;"><i class=i-x></i></button>
       </div>
       <div class="modal-body">
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
-          ${col('entregan')}${col('reciben')}${col('unidades')}
+          ${col('entregan')}${col('reciben')}
         </div>
         <div class="val-field-note" style="margin-top:12px;">Quitar una opción no cambia los registros que ya la usan.</div>
       </div>
@@ -4435,7 +4542,7 @@ function fallbackCopyText(text, label) {
 function openAtmForm(atmId) {
   const item = atmId ? getAtms().find(x => x.id === atmId) : null;
   const html = `
-  <div class="modal-overlay" id="atm-form-overlay" onclick="if(event.target.id==='atm-form-overlay')closeSupModal()">
+  <div class="modal-overlay" id="atm-form-overlay">
     <div class="modal-box" style="max-width:520px;" onclick="event.stopPropagation()">
       <div class="modal-header">
         <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--ink);">${item ? '<i class=i-pencil></i> Editar cajero o TVM' : '<i class=i-plus></i> Agregar cajero o TVM'}</h2>
@@ -4553,6 +4660,7 @@ async function boot() {
 }
 
 boot();
+startActivityTimerTicker();
 
 // Al volver a la pestaña, recargar por si el realtime se durmió
 document.addEventListener('visibilitychange', async () => {
